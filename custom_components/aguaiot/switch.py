@@ -1,6 +1,7 @@
 import logging
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
@@ -67,11 +68,9 @@ class AguaIOTHeatingSwitch(CoordinatorEntity, SwitchEntity):
             await self._device.set_register_value(self.entity_description.key, 0)
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error(
-                "Failed to turn off '%s', error: %s",
-                f"{self._device.name} {self.entity_description.name}",
-                err,
-            )
+            raise HomeAssistantError(
+                f"Failed to turn off '{self._device.name} {self.entity_description.name}': {err}"
+            ) from err
 
     async def async_turn_on(self):
         """Turn device on."""
@@ -79,8 +78,6 @@ class AguaIOTHeatingSwitch(CoordinatorEntity, SwitchEntity):
             await self._device.set_register_value(self.entity_description.key, 1)
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error(
-                "Failed to turn on '%s', error: %s",
-                f"{self._device.name} {self.entity_description.name}",
-                err,
-            )
+            raise HomeAssistantError(
+                f"Failed to turn on '{self._device.name} {self.entity_description.name}': {err}"
+            ) from err

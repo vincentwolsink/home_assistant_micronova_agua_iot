@@ -16,6 +16,7 @@ from homeassistant.const import (
     PRECISION_HALVES,
     UnitOfTemperature,
 )
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
@@ -337,7 +338,7 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
             )
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error("Failed to turn off device, error: %s", err)
+            raise HomeAssistantError(f"Failed to turn off device: {err}") from err
 
     async def async_turn_on(self):
         """Turn device on."""
@@ -350,7 +351,7 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
             )
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error("Failed to turn on device, error: %s", err)
+            raise HomeAssistantError(f"Failed to turn on device: {err}") from err
 
     async def async_set_fan_mode(self, fan_mode):
         """Set new target fan mode."""
@@ -361,7 +362,7 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
             await self._device.set_register_value_description(power_register, fan_mode)
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error("Failed to set fan mode, error: %s", err)
+            raise HomeAssistantError(f"Failed to set fan mode: {err}") from err
 
     @property
     def min_temp(self):
@@ -401,7 +402,7 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
             )
             await self.coordinator.async_request_refresh()
         except (ValueError, AguaIOTError) as err:
-            _LOGGER.error("Failed to set temperature, error: %s", err)
+            raise HomeAssistantError(f"Failed to set temperature: {err}") from err
 
     @property
     def target_temperature_step(self):
@@ -412,7 +413,7 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
         try:
             await self._device.sync_clock(dt.now())
         except (ValueError, AguaIOTError) as err:
-            _LOGGER.error("Failed to set value, error: %s", err)
+            raise HomeAssistantError(f"Failed to set value: {err}") from err
 
 
 class AguaIOTWaterDevice(AguaIOTClimateDevice):
@@ -483,7 +484,7 @@ class AguaIOTWaterDevice(AguaIOTClimateDevice):
             )
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error("Failed to turn off device, error: %s", err)
+            raise HomeAssistantError(f"Failed to turn off device: {err}") from err
 
     async def async_turn_on(self):
         """Turn device on."""
@@ -496,7 +497,7 @@ class AguaIOTWaterDevice(AguaIOTClimateDevice):
             )
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error("Failed to turn on device, error: %s", err)
+            raise HomeAssistantError(f"Failed to turn on device: {err}") from err
 
     @property
     def min_temp(self):
@@ -536,7 +537,7 @@ class AguaIOTWaterDevice(AguaIOTClimateDevice):
             )
             await self.coordinator.async_request_refresh()
         except (ValueError, AguaIOTError) as err:
-            _LOGGER.error("Failed to set temperature, error: %s", err)
+            raise HomeAssistantError(f"Failed to set temperature: {err}") from err
 
     @property
     def target_temperature_step(self):
@@ -624,7 +625,7 @@ class AguaIOTCanalizationDevice(AguaIOTClimateDevice):
             )
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error("Failed to set fan mode, error: %s", err)
+            raise HomeAssistantError(f"Failed to set fan mode: {err}") from err
 
     @property
     def preset_modes(self):
@@ -646,7 +647,7 @@ class AguaIOTCanalizationDevice(AguaIOTClimateDevice):
             )
             await self.coordinator.async_request_refresh()
         except AguaIOTError as err:
-            _LOGGER.error("Failed to set preset mode, error: %s", err)
+            raise HomeAssistantError(f"Failed to set preset mode: {err}") from err
 
     @property
     def hvac_action(self):
@@ -707,7 +708,7 @@ class AguaIOTCanalizationDevice(AguaIOTClimateDevice):
             await self._device.set_register_value(self._temp_set_register, temperature)
             await self.coordinator.async_request_refresh()
         except (ValueError, AguaIOTError) as err:
-            _LOGGER.error("Failed to set temperature, error: %s", err)
+            raise HomeAssistantError(f"Failed to set temperature: {err}") from err
 
     @property
     def target_temperature_step(self):
