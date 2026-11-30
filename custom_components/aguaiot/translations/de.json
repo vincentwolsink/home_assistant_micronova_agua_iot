@@ -39,7 +39,8 @@
           "device_fixes": {
             "name": "Gerätespezifische korrekturen",
             "data": {
-              "air_temp_fix": "[Jolly Mec] Inkorrekte Lufttemperatur bei Verwendung eines externen Thermostats ignorieren."
+              "air_temp_fix": "[Jolly Mec] Inkorrekte Lufttemperatur bei Verwendung eines externen Thermostats ignorieren.",
+              "fan_modes_fix": "[Loto Multiair] Lüftermodi erlauben, die der Ofen außerhalb seiner Grenzwerte beschreibt, zum Beispiel OFF."
             }
           }
         }
