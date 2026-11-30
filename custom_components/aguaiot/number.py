@@ -1,6 +1,7 @@
 import logging
 
 from homeassistant.components.number import NumberEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
@@ -83,4 +84,4 @@ class AguaIOTHeatingNumber(CoordinatorEntity, NumberEntity):
             await self._device.set_register_value(self.entity_description.key, value)
             await self.coordinator.async_request_refresh()
         except (ValueError, AguaIOTError) as err:
-            _LOGGER.error("Failed to set value, error: %s", err)
+            raise HomeAssistantError(f"Failed to set value: {err}") from err
