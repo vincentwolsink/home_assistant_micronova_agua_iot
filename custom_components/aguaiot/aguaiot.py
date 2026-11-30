@@ -576,11 +576,14 @@ class Device:
         return register_dict
 
     def __is_described_value(self, item, value) -> bool:
-        """Return True when the register map describes the value."""
-        return any(
-            float(option["value"]) == float(value)
-            for option in self.__register_map_dict[item].get("enc_val", [])
-        )
+        """Return True when the register map describes the value.
+
+        Uses the same language as the offered fan modes, so a value is only
+        accepted when it is also offered.
+        """
+        return float(value) in {
+            float(option) for option in self.get_register_value_options(item)
+        }
 
     def __prepare_value_for_writing(
         self, item, value, limit_value_raw=False, allow_described: bool = False

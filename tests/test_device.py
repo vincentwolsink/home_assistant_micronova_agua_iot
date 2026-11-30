@@ -1,5 +1,6 @@
 """Test the Device class using fixture data as simulated API responses."""
 
+import copy
 from unittest.mock import AsyncMock
 
 import pytest
@@ -588,6 +589,23 @@ class TestPrepareValueForWriting:
         with pytest.raises(ValueError):
             fan_device._Device__prepare_value_for_writing(
                 "vent_main_set", 7, allow_described=True
+            )
+
+    def test__prepare_value_for_writing_failure_value_not_described_in_language(
+        self, aguaiot_mock
+    ):
+        # The RUM descriptions do not describe 0, so it is not offered and
+        # must not be accepted either.
+        register_map = copy.deepcopy(FAN_REGISTER_MAP)
+        register_map["vent_main_set"]["enc_val"].append(
+            {"value": 6, "lang": "RUM", "description": "Auto"}
+        )
+        aguaiot_mock.language = "RUM"
+        device = build_device_from_fixture(aguaiot_mock, "fan", register_map)
+
+        with pytest.raises(ValueError):
+            device._Device__prepare_value_for_writing(
+                "vent_main_set", 0, allow_described=True
             )
 
 
