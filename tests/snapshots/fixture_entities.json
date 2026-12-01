@@ -154,6 +154,8 @@
     "switch.mcz_eco_stop_set": "ECO Stop"
   },
   "nobis_a11": {
+    "binary_sensor.nobis_a11_popup_pellet_empty_get": "Pellet Empty",
+    "binary_sensor.nobis_a11_popup_pellet_open_get": "Pellet Hopper Open",
     "button.nobis_a11_sync_clock": "Sync Clock",
     "climate.nobis_a11": null,
     "climate.nobis_a11_vent_front_set": "Vent front",
@@ -172,6 +174,8 @@
     "switch.nobis_a11_fun_pwf_set": "Powerful Mode"
   },
   "nobis_canalization": {
+    "binary_sensor.nobis_canalization_popup_pellet_empty_get": "Pellet Empty",
+    "binary_sensor.nobis_canalization_popup_pellet_open_get": "Pellet Hopper Open",
     "button.nobis_canalization_sync_clock": "Sync Clock",
     "climate.nobis_canalization": null,
     "climate.nobis_canalization_canalization_dx_set": "Canalization dx",
@@ -192,6 +196,8 @@
     "switch.nobis_canalization_fun_pwf_set": "Powerful Mode"
   },
   "nobis_canalization2": {
+    "binary_sensor.nobis_canalization2_popup_pellet_empty_get": "Pellet Empty",
+    "binary_sensor.nobis_canalization2_popup_pellet_open_get": "Pellet Hopper Open",
     "button.nobis_canalization2_sync_clock": "Sync Clock",
     "climate.nobis_canalization2": null,
     "climate.nobis_canalization2_canalization_dx_set": "Canalization dx",
@@ -212,6 +218,8 @@
     "switch.nobis_canalization2_fun_pwf_set": "Powerful Mode"
   },
   "nobis_fi": {
+    "binary_sensor.nobis_fi_popup_pellet_empty_get": "Pellet Empty",
+    "binary_sensor.nobis_fi_popup_pellet_open_get": "Pellet Hopper Open",
     "button.nobis_fi_sync_clock": "Sync Clock",
     "climate.nobis_fi": null,
     "climate.nobis_fi_vent_front_set": "Vent front",
@@ -230,6 +238,8 @@
     "switch.nobis_fi_fun_pwf_set": "Powerful Mode"
   },
   "nobis_hybrid": {
+    "binary_sensor.nobis_hybrid_popup_pellet_empty_get": "Pellet Empty",
+    "binary_sensor.nobis_hybrid_popup_pellet_open_get": "Pellet Hopper Open",
     "binary_sensor.nobis_hybrid_popup_riserva_wood_get": "Wood Reserve",
     "button.nobis_hybrid_sync_clock": "Sync Clock",
     "climate.nobis_hybrid": null,
@@ -251,6 +261,8 @@
     "switch.nobis_hybrid_fun_pwf_set": "Powerful Mode"
   },
   "nobis_turbo": {
+    "binary_sensor.nobis_turbo_popup_pellet_empty_get": "Pellet Empty",
+    "binary_sensor.nobis_turbo_popup_pellet_open_get": "Pellet Hopper Open",
     "button.nobis_turbo_sync_clock": "Sync Clock",
     "climate.nobis_turbo": null,
     "climate.nobis_turbo_vent_front_set": "Vent front",
@@ -269,6 +281,8 @@
     "switch.nobis_turbo_fun_pwf_set": "Powerful Mode"
   },
   "nobis_vent_rear": {
+    "binary_sensor.nobis_vent_rear_popup_pellet_empty_get": "Pellet Empty",
+    "binary_sensor.nobis_vent_rear_popup_pellet_open_get": "Pellet Hopper Open",
     "binary_sensor.nobis_vent_rear_popup_riserva_wood_get": "Wood Reserve",
     "binary_sensor.nobis_vent_rear_thermostat_contact_get": "External Thermostat",
     "button.nobis_vent_rear_sync_clock": "Sync Clock",
@@ -293,6 +307,8 @@
     "switch.nobis_vent_rear_fun_pwf_set": "Powerful Mode"
   },
   "nobis_water": {
+    "binary_sensor.nobis_water_popup_pellet_empty_get": "Pellet Empty",
+    "binary_sensor.nobis_water_popup_pellet_open_get": "Pellet Hopper Open",
     "button.nobis_water_sync_clock": "Sync Clock",
     "climate.nobis_water": null,
     "climate.nobis_water_vent_front2_set": "Vent front",
