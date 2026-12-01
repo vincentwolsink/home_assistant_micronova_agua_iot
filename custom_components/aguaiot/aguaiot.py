@@ -520,6 +520,8 @@ class Device:
         self.__device_info = device_info or {}
         self.__register_map_dict = register_map or {}
         self.__register_dict = {}
+        # Last raw read (offset -> value), including offsets the register map does not list
+        self.__raw_data = {}
         self.__register_aliases = None
         self.__mac = mac or self.__device_info.get("mac")
 
@@ -535,6 +537,7 @@ class Device:
 
     def apply_raw_data(self, raw_data):
         """Build the register values from a raw buffer read."""
+        self.__raw_data = {int(k): v for k, v in raw_data.items()}
         self.__register_dict = self.__build_register_dict(raw_data)
 
     def __build_register_dict(self, raw_data):
@@ -652,6 +655,11 @@ class Device:
                 continue
             return candidate
         return None
+
+    @property
+    def raw_data(self):
+        """Copy of the last raw read (offset -> value), mapped or not."""
+        return dict(self.__raw_data)
 
     @property
     def device_info_data(self):

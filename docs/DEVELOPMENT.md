@@ -25,3 +25,20 @@ devices and register values come from the fixtures. Writes are simulated in
 memory: values change after the next refresh, but nothing is written to the
 fixture file or sent to a stove. Set `AGUAIOT_FIXTURES=0` (or unset it) to
 return to live data.
+
+## Finding a setting the register map does not list
+
+The diagnostics of the integration export the last raw read of each device as
+`raw_offsets` (offset to value), including offsets that no register in the map
+uses. To find the offset of a setting that has no register (for example the
+summer/winter season on some Nobis stoves):
+
+1. Download the diagnostics (A).
+2. Change only that setting on the stove display, wait 1-2 minutes, download
+   again (B).
+3. Set it back, wait 1-2 minutes, download a third time (C).
+4. Run `python3 tools/diff_raw_offsets.py A.json B.json C.json`.
+
+The offsets that change from A to B and come back in C are the candidates; the
+script also lists which register of the map uses each offset, if any. Offsets
+from 32768 up are EEPROM: do not write to an offset you have not confirmed.
