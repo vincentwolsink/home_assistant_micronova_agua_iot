@@ -37,8 +37,13 @@ summer/winter season on some Nobis stoves):
 2. Change only that setting on the stove display, wait 1-2 minutes, download
    again (B).
 3. Set it back, wait 1-2 minutes, download a third time (C).
-4. Run `python3 tools/diff_raw_offsets.py A.json B.json C.json`.
+4. Run `python3 tools/diff_raw_offsets.py A.json B.json C.json` (add
+   `--device NAME` when the account has more than one device).
 
 The offsets that change from A to B and come back in C are the candidates; the
 script also lists which register of the map uses each offset, if any. Offsets
 from 32768 up are EEPROM: do not write to an offset you have not confirmed.
+
+`raw_offsets` contains every value the device returned, including settings and
+telemetry that the mapped registers do not show. Review a download before
+sharing it, or share only the offsets the script reports.
