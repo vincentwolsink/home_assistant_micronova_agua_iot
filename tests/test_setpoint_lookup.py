@@ -14,7 +14,7 @@ pytest.importorskip(
     "homeassistant.components.climate", reason="homeassistant is required"
 )
 
-from homeassistant.exceptions import HomeAssistantError  # noqa: E402
+from homeassistant.exceptions import HomeAssistantError
 
 climate = load_component_module("climate")
 
