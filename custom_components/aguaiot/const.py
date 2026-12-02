@@ -435,6 +435,13 @@ SENSORS = (
         device_class=SensorDeviceClass.PRESSURE,
     ),
     AguaIOTSensorEntityDescription(
+        key="press_water_get",
+        name="Water Pressure",
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        state_class=SensorStateClass.MEASUREMENT,
+        device_class=SensorDeviceClass.PRESSURE,
+    ),
+    AguaIOTSensorEntityDescription(
         key="pascal_get",
         name="Brazier Pressure",
         native_unit_of_measurement=UnitOfPressure.PA,
