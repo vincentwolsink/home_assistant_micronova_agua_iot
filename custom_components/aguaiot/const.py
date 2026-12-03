@@ -111,17 +111,30 @@ CLOCK_REGISTERS = (
     "calendar_year_set",
 )
 
-STATUS_OFF = ["OFF", "FINAL CLEANING", "CLEANING FINAL", "STOP", "SHUT OFF", "0", "6"]
+STATUS_OFF = [
+    "OFF",
+    "FINAL CLEANING",
+    "CLEANING FINAL",
+    "FINAL CLEAN",
+    "STOP",
+    "SHUT OFF",
+    "0",
+    "6",
+]
 STATUS_IDLE = [
     "ECO STOP",
     "STANDBY",
     "STAND BY",
     "STAND-BY",
     "ALARM",
+    "ALLARM",
     "MEMORY ALARM",
     "ALARM MEMORY",
+    "ALARM MEM.",
     "MEM.ALM",
     "MEM. ALARM",
+    "MEM-ALARM",
+    "M. ALLARM",
     "7",
     "8",
     "9",
