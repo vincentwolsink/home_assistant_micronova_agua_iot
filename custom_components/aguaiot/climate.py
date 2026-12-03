@@ -277,14 +277,6 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
 
         return str(description).strip().upper()
 
-    def _is_alarm_like_status(self):
-        """Return True for Micronova alarm/manual-alarm style states."""
-        description = self._status_description_upper()
-        if description is None:
-            return False
-
-        return "ALARM" in description or "ALLARM" in description
-
     @property
     def unique_id(self):
         """Return a unique ID."""
@@ -309,8 +301,6 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
         status_value = self._device.get_register_value("status_get")
         if status_value is not None:
             description = self._status_description_upper()
-            if self._is_alarm_like_status():
-                return HVACAction.OFF
             if description in STATUS_IDLE:
                 return HVACAction.IDLE
             elif status_value == 0 or description in STATUS_OFF:
@@ -328,11 +318,7 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
         status_value = self._device.get_register_value("status_get")
         if status_value is not None:
             description = self._status_description_upper()
-            if (
-                self._is_alarm_like_status()
-                or status_value == 0
-                or description in STATUS_OFF
-            ):
+            if status_value == 0 or description in STATUS_OFF:
                 return HVACMode.OFF
             return HVACMode.HEAT
 
