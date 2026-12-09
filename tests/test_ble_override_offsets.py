@@ -57,7 +57,15 @@ async def test_nothing_to_read_when_the_buffers_have_everything():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "answer", [RuntimeError("link lost"), {"pl": {"NackErrCode": 3}}]
+    "answer",
+    [
+        RuntimeError("link lost"),
+        {"pl": {"NackErrCode": 3}},
+        {"pl": None},
+        {"pl": []},
+        {"pl": {"Items": [33130], "Values": ["x"]}},
+        "not a dict",
+    ],
 )
 async def test_a_failed_read_leaves_the_update_untouched(answer):
     session = FakeSession(answer)

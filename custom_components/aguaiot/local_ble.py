@@ -478,7 +478,10 @@ class LocalBleAguaIOT:
         except Exception as err:  # noqa: BLE001 - optional registers must not fail the poll
             _LOGGER.debug("Reading the extra offsets %s failed: %s", wanted, err)
             return
-        payload = response.get("pl", {}) if isinstance(response, dict) else {}
+        payload = response.get("pl") if isinstance(response, dict) else None
+        if not isinstance(payload, dict):
+            _LOGGER.debug("Unexpected answer to the extra offsets read: %s", response)
+            return
         items = payload.get("Items")
         values = payload.get("Values")
         if not isinstance(items, list) or not isinstance(values, list):
