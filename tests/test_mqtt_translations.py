@@ -20,7 +20,7 @@ def flatten(value, prefix=""):
     return result
 
 
-@pytest.mark.parametrize("language", ["en", "de", "fr", "nl", "pt"])
+@pytest.mark.parametrize("language", ["en", "de", "fr", "it", "nl", "pt"])
 def test_translation_keys_and_placeholders(language):
     reference = json.loads((BASE / "translations/en.json").read_text())
 
@@ -46,7 +46,7 @@ def test_translation_keys_and_placeholders(language):
         ), key
 
 
-@pytest.mark.parametrize("language", ["en", "de", "fr", "nl", "pt"])
+@pytest.mark.parametrize("language", ["en", "de", "fr", "it", "nl", "pt"])
 def test_mqtt_configuration_is_global(language):
     options = json.loads((BASE / f"translations/{language}.json").read_text())[
         "options"
