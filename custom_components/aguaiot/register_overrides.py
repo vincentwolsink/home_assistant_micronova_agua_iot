@@ -36,7 +36,126 @@ REGISTER_OVERRIDES: dict[str, dict[str, dict[str, Any]]] = {
             "set_max": 255,
         },
     },
+    # Nobis Polygon pellet boiler (Navel 2.0 module). EEPROM byte 33130 holds the
+    # season chosen on the boiler display: 1 = summer (domestic hot water only),
+    # 0 = winter (hot water and heating). Found by reading the EEPROM over
+    # Bluetooth in summer, winter and summer again: it is the only byte that
+    # follows the season (the three-way valve register follows it too, but only as
+    # an effect). It is not in the Bluetooth buffers, so the local transport reads
+    # it apart (see override_offsets). Writing goes through the EEPROM write budget
+    # like every other offset >= 32768.
+    "B2C86BA3-3747-4E71-A1F5-10D1D6390788": {
+        "season_get": {
+            "reg_key": "season_get",
+            "reg_type": "GET",
+            "offset": 33130,
+            "mask": 255,
+            "formula": "#",
+            "formula_inverse": "#",
+            "is_hex": False,
+            "is_word": False,
+            "set_min": 0,
+            "set_max": 1,
+            "enc_val": [
+                {"value": 1, "lang": "ENG", "description": "Summer"},
+                {"value": 0, "lang": "ENG", "description": "Winter"},
+                {"value": 1, "lang": "ITA", "description": "Estate"},
+                {"value": 0, "lang": "ITA", "description": "Inverno"},
+                {"value": 1, "lang": "FRE", "description": "Été"},
+                {"value": 0, "lang": "FRE", "description": "Hiver"},
+                {"value": 1, "lang": "DEU", "description": "Sommer"},
+                {"value": 0, "lang": "DEU", "description": "Winter"},
+                {"value": 1, "lang": "SPA", "description": "Verano"},
+                {"value": 0, "lang": "SPA", "description": "Invierno"},
+                {"value": 1, "lang": "PRT", "description": "Verão"},
+                {"value": 0, "lang": "PRT", "description": "Inverno"},
+                {"value": 1, "lang": "NLD", "description": "Zomer"},
+                {"value": 0, "lang": "NLD", "description": "Winter"},
+            ],
+        },
+        "season_set": {
+            "reg_key": "season_set",
+            "reg_type": "SET",
+            "offset": 33130,
+            "mask": 255,
+            "formula": "#",
+            "formula_inverse": "#",
+            "is_hex": False,
+            "is_word": False,
+            "set_min": 0,
+            "set_max": 1,
+            "enc_val": [
+                {"value": 1, "lang": "ENG", "description": "Summer"},
+                {"value": 0, "lang": "ENG", "description": "Winter"},
+                {"value": 1, "lang": "ITA", "description": "Estate"},
+                {"value": 0, "lang": "ITA", "description": "Inverno"},
+                {"value": 1, "lang": "FRE", "description": "Été"},
+                {"value": 0, "lang": "FRE", "description": "Hiver"},
+                {"value": 1, "lang": "DEU", "description": "Sommer"},
+                {"value": 0, "lang": "DEU", "description": "Winter"},
+                {"value": 1, "lang": "SPA", "description": "Verano"},
+                {"value": 0, "lang": "SPA", "description": "Invierno"},
+                {"value": 1, "lang": "PRT", "description": "Verão"},
+                {"value": 0, "lang": "PRT", "description": "Inverno"},
+                {"value": 1, "lang": "NLD", "description": "Zomer"},
+                {"value": 0, "lang": "NLD", "description": "Winter"},
+            ],
+        },
+        # Alarm reset (the "Reset Alarm" button). The Nobis map has no reset
+        # register. On other Micronova maps (for example Jolly Mec) the reset is a
+        # write of 0 to the offset of the stove state, enabled only while the state
+        # is "alarm" or "alarm memory". The Nobis state is RAM offset 8, with
+        # 10 = ALARM and 11 = ALARM MEMORY (the values of alarms_enable). Tested on
+        # a Nobis Polygon: the write clears the alarm and the boiler goes back to off.
+        "allarm_reset_get": {
+            "reg_key": "allarm_reset_get",
+            "reg_type": "GET",
+            "offset": 8,
+            "mask": 255,
+            "formula": "#",
+            "formula_inverse": "#",
+            "is_hex": False,
+            "is_word": False,
+            "set_min": 0,
+            "set_max": 11,
+        },
+        "allarm_reset_enable": {
+            "reg_key": "allarm_reset_enable",
+            "reg_type": "ENABLE",
+            "offset": 8,
+            "mask": 255,
+            "formula": "#",
+            "formula_inverse": "#",
+            "is_hex": False,
+            "is_word": False,
+            "set_min": 0,
+            "set_max": 11,
+            "enable_val": [{"value": 10}, {"value": 11}],
+        },
+        "allarm_reset_set": {
+            "reg_key": "allarm_reset_set",
+            "reg_type": "SET",
+            "offset": 8,
+            "mask": 255,
+            "formula": "#",
+            "formula_inverse": "#",
+            "is_hex": False,
+            "is_word": False,
+            "set_min": 0,
+            "set_max": 11,
+        },
+    },
 }
+
+
+def override_offsets(id_registers_map: Any) -> list[int]:
+    """Offsets of the overrides of a map, to read apart from the stove buffers.
+
+    The Bluetooth buffers only hold the offsets of the vendor app, so the
+    override offsets they do not contain are read with an explicit request.
+    """
+    overrides = REGISTER_OVERRIDES.get(str(id_registers_map).upper(), {})
+    return sorted({int(register["offset"]) for register in overrides.values()})
 
 
 def apply_register_overrides(

@@ -669,6 +669,14 @@ SENSORS = (
         state_class=None,
         device_class=SensorDeviceClass.ENUM,
     ),
+    AguaIOTSensorEntityDescription(
+        key="season_get",
+        name="Season",
+        icon="mdi:sun-snowflake-variant",
+        native_unit_of_measurement=None,
+        state_class=None,
+        device_class=SensorDeviceClass.ENUM,
+    ),
 )
 
 SWITCHES = (
@@ -876,5 +884,11 @@ SELECTS = (
         key="fan2_mode_set",
         name="Fan Mode",
         icon="mdi:fan",
+    ),
+    SelectEntityDescription(
+        key="season_set",
+        name="Season",
+        icon="mdi:sun-snowflake-variant",
+        entity_category=EntityCategory.CONFIG,
     ),
 )
