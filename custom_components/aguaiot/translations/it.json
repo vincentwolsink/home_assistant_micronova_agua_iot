@@ -1,0 +1,80 @@
+{
+  "config": {
+    "abort": {
+      "device_already_configured": "Il dispositivo è già configurato."
+    },
+    "error": {
+      "connection_error": "Impossibile connettersi alle API Agua IOT.",
+      "unauthorized": "Accesso non riuscito, controlla le credenziali.",
+      "unknown_error": "Errore sconosciuto, controlla la configurazione."
+    },
+    "step": {
+      "user": {
+        "data": {
+          "email": "Indirizzo email",
+          "password": "Password",
+          "endpoint": "Nome app/marchio"
+        },
+        "description": "Inserisci le credenziali dell'account dell'app del produttore della stufa"
+      }
+    }
+  },
+  "services": {
+    "sync_clock": {
+      "name": "Sincronizza l'orologio della stufa",
+      "description": "Sincronizza data e ora della stufa con quelle attuali di Home Assistant."
+    }
+  },
+  "options": {
+    "step": {
+      "user": {
+        "title": "Opzioni Micronova Agua IOT",
+        "data": {
+          "http_timeout": "Timeout delle chiamate API (secondi).",
+          "buffer_read_timeout": "Timeout di lettura del buffer della stufa (secondi).",
+          "failure_threshold": "Aggiornamenti falliti consecutivi prima che le entità diventino non disponibili.",
+          "language": "Lingua delle descrizioni.",
+          "update_interval": "Intervallo tra gli aggiornamenti (secondi).",
+          "connection_mode": "Modalità di connessione:",
+          "max_eeprom_writes_per_day": "Numero massimo di tentativi di scrittura EEPROM al giorno, per stufa"
+        },
+        "sections": {
+          "device_fixes": {
+            "name": "Correzioni specifiche per dispositivo",
+            "data": {
+              "air_temp_fix": "[Jolly Mec] Ignora la temperatura aria errata con termostato esterno.",
+              "fan_modes_fix": "[Loto Multiair] Consenti le modalità ventola descritte dalla stufa fuori dai limiti, come OFF."
+            }
+          }
+        }
+      },
+      "mqtt_settings": {
+        "title": "Connessione MQTT",
+        "description": "Prima di configurare l'MQTT leggi la documentazione.",
+        "data": {
+          "hostname": "Host MQTT",
+          "port": "Porta",
+          "username": "Nome utente",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "stove_not_responding": "Nessuna lettura recente ricevuta. Controlla la connessione della stufa, il reindirizzamento dell'host e le impostazioni MQTT.",
+      "connection_error": "Impossibile connettersi alle API Agua IOT.",
+      "unauthorized": "Accesso non riuscito, controlla le credenziali.",
+      "unknown_error": "Errore sconosciuto, controlla la configurazione.",
+      "mqtt_unavailable": "Configura l'MQTT di Home Assistant o inserisci un endpoint MQTT.",
+      "invalid_mac": "Il cloud non ha fornito l'indirizzo MAC Wi-Fi di una stufa. Collegati una volta tramite il cloud per aggiornarne i metadati."
+    }
+  },
+  "selector": {
+    "connection_mode": {
+      "options": {
+        "connection_cloud": "Cloud (API Micronova)",
+        "connection_bluetooth": "Bluetooth (rilevamento automatico)",
+        "connection_local_mqtt": "MQTT locale (avanzato)"
+      }
+    }
+  }
+}
