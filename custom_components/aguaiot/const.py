@@ -220,6 +220,11 @@ ENDPOINTS = {
         CONF_CUSTOMER_CODE: "859435",
         CONF_API_URL: "https://amg.agua-iot.com",
     },
+    "Hotomatic": {
+        CONF_CUSTOMER_CODE: "015142",
+        CONF_API_URL: "https://stufepelletitalia.agua-iot.com",
+        CONF_BRAND_ID: "2",
+    },
     "Jolly Mec Wi Fi": {
         CONF_CUSTOMER_CODE: "732584",
         CONF_API_URL: "https://jollymec.agua-iot.com",

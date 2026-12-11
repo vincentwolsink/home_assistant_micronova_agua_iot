@@ -24,6 +24,7 @@ Supports the following vendors (mobile apps):
 * Fonte Flamme contrôle 1
 * Globe-fire
 * GO HEAT
+* Hotomatic
 * Jolly Mec Wi Fi
 * Karmek Wifi
 * Klover Home
