@@ -1,5 +1,7 @@
 """Test the register overrides applied by the local transports."""
 
+import pytest
+
 from tests.helpers import load_component_module
 
 overrides_module = load_component_module("register_overrides")
@@ -93,9 +95,13 @@ class TestNobisSeasonRegister:
         assert device.get_register_value_description("season_get", "DAN") == "Winter"
 
 
+NOBIS_A10_LIGHT_MAP_ID = "8E3645BA-7829-4CCB-9130-7032F17D15C7"
+
+
+@pytest.mark.parametrize("map_id", [NOBIS_MAP_ID, NOBIS_A10_LIGHT_MAP_ID])
 class TestNobisAlarmResetRegister:
-    def test_reset_writes_the_state_offset(self):
-        result = apply_register_overrides(NOBIS_MAP_ID, {})
+    def test_reset_writes_the_state_offset(self, map_id):
+        result = apply_register_overrides(map_id, {})
 
         assert result["allarm_reset_set"]["reg_type"] == "SET"
         assert result["allarm_reset_set"]["offset"] == 8
@@ -105,9 +111,9 @@ class TestNobisAlarmResetRegister:
             11,
         ]
 
-    def test_reset_is_enabled_only_in_alarm_states(self, devices_from_fixtures):
+    def test_reset_is_enabled_only_in_alarm_states(self, map_id, devices_from_fixtures):
         device = devices_from_fixtures["go_heat"]
-        device._Device__register_map_dict = apply_register_overrides(NOBIS_MAP_ID, {})
+        device._Device__register_map_dict = apply_register_overrides(map_id, {})
         for state, enabled in (
             (11, True),
             (10, True),
@@ -118,3 +124,17 @@ class TestNobisAlarmResetRegister:
             device.apply_raw_data({8: state})
             assert device.get_register_enabled("allarm_reset_set") is enabled
             assert device.get_register_value("allarm_reset_set") == state
+
+
+class TestNobisA10LightOverrides:
+    def test_only_adds_the_alarm_reset(self):
+        result = apply_register_overrides(NOBIS_A10_LIGHT_MAP_ID, {})
+
+        assert set(result) == {
+            "allarm_reset_get",
+            "allarm_reset_enable",
+            "allarm_reset_set",
+        }
+
+    def test_override_offsets_lists_the_state_offset(self):
+        assert overrides_module.override_offsets(NOBIS_A10_LIGHT_MAP_ID) == [8]

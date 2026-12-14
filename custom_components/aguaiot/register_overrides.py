@@ -16,6 +16,52 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+# Alarm reset (the "Reset Alarm" button) for Nobis maps, which have no reset
+# register. On other Micronova maps (for example Jolly Mec) the reset is a write
+# of 0 to the offset of the stove state, enabled only while the state is "alarm"
+# or "alarm memory". The Nobis state is RAM offset 8, with 10 = ALARM and
+# 11 = ALARM MEMORY (the values of alarms_enable). Tested on a Nobis Polygon and
+# a Nobis A10 Light: the write clears the alarm and the stove goes back to off.
+NOBIS_ALARM_RESET: dict[str, dict[str, Any]] = {
+    "allarm_reset_get": {
+        "reg_key": "allarm_reset_get",
+        "reg_type": "GET",
+        "offset": 8,
+        "mask": 255,
+        "formula": "#",
+        "formula_inverse": "#",
+        "is_hex": False,
+        "is_word": False,
+        "set_min": 0,
+        "set_max": 11,
+    },
+    "allarm_reset_enable": {
+        "reg_key": "allarm_reset_enable",
+        "reg_type": "ENABLE",
+        "offset": 8,
+        "mask": 255,
+        "formula": "#",
+        "formula_inverse": "#",
+        "is_hex": False,
+        "is_word": False,
+        "set_min": 0,
+        "set_max": 11,
+        "enable_val": [{"value": 10}, {"value": 11}],
+    },
+    "allarm_reset_set": {
+        "reg_key": "allarm_reset_set",
+        "reg_type": "SET",
+        "offset": 8,
+        "mask": 255,
+        "formula": "#",
+        "formula_inverse": "#",
+        "is_hex": False,
+        "is_word": False,
+        "set_min": 0,
+        "set_max": 11,
+    },
+}
+
 REGISTER_OVERRIDES: dict[str, dict[str, dict[str, Any]]] = {
     # Bronpi "BRONPI PLUS RADIO" (tested on a Neva insert with a Navel 2.0
     # module). RAM offset 159 holds the capacitive pellet level sensor state:
@@ -101,49 +147,11 @@ REGISTER_OVERRIDES: dict[str, dict[str, dict[str, Any]]] = {
                 {"value": 0, "lang": "NLD", "description": "Winter"},
             ],
         },
-        # Alarm reset (the "Reset Alarm" button). The Nobis map has no reset
-        # register. On other Micronova maps (for example Jolly Mec) the reset is a
-        # write of 0 to the offset of the stove state, enabled only while the state
-        # is "alarm" or "alarm memory". The Nobis state is RAM offset 8, with
-        # 10 = ALARM and 11 = ALARM MEMORY (the values of alarms_enable). Tested on
-        # a Nobis Polygon: the write clears the alarm and the boiler goes back to off.
-        "allarm_reset_get": {
-            "reg_key": "allarm_reset_get",
-            "reg_type": "GET",
-            "offset": 8,
-            "mask": 255,
-            "formula": "#",
-            "formula_inverse": "#",
-            "is_hex": False,
-            "is_word": False,
-            "set_min": 0,
-            "set_max": 11,
-        },
-        "allarm_reset_enable": {
-            "reg_key": "allarm_reset_enable",
-            "reg_type": "ENABLE",
-            "offset": 8,
-            "mask": 255,
-            "formula": "#",
-            "formula_inverse": "#",
-            "is_hex": False,
-            "is_word": False,
-            "set_min": 0,
-            "set_max": 11,
-            "enable_val": [{"value": 10}, {"value": 11}],
-        },
-        "allarm_reset_set": {
-            "reg_key": "allarm_reset_set",
-            "reg_type": "SET",
-            "offset": 8,
-            "mask": 255,
-            "formula": "#",
-            "formula_inverse": "#",
-            "is_hex": False,
-            "is_word": False,
-            "set_min": 0,
-            "set_max": 11,
-        },
+        **NOBIS_ALARM_RESET,
+    },
+    # Nobis A10 Light stove (Navel 2.0 module).
+    "8E3645BA-7829-4CCB-9130-7032F17D15C7": {
+        **NOBIS_ALARM_RESET,
     },
 }
 
