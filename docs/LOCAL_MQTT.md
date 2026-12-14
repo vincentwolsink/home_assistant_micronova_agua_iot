@@ -7,10 +7,11 @@ Use an MQTT 3.1.1 broker or protocol-compatible endpoint reachable by both Home 
 2. Install a local MQTT app ([Mosquitto](https://github.com/home-assistant/apps/blob/master/mosquitto/DOCS.md)) if needed.
 3. Create a user/password `navel`/`navel!!` in the MQTT broker configuration.
 4. Point the stove vendor hostname (find it in [const.py](https://github.com/vincentwolsink/home_assistant_micronova_agua_iot/blob/0b6fe6a255973d6e1ee973ee3ac7390752b56d9c/custom_components/aguaiot/const.py#L126)) to your MQTT broker using your router or local DNS service.
+   - Some Wi-Fi modules (for example the Nobis Nobi-Fi dongle) connect with MQTTS on port 8883 instead of plain MQTT on port 1883. In that case the broker must also offer a TLS listener; see [Stoves that use MQTTS](#stoves-that-use-mqtts-port-8883).
 5. In Agua IOT options, select **Local MQTT** as connection mode. The shared MQTT connection settings appear next; Leave the host empty to use the existing Home Assistant MQTT integration, or enter a host, port and credentials for a separate connection.
 6. Save the settings. The mode is accepted after fresh readings arrive from every stove in the account.
 
-Each stove has separate topics, register cache and application session. Configure the broker ACLs for the stove topics below. Stove firmware credentials may be shared and MQTT traffic is unencrypted; use a trusted LAN.
+Each stove has separate topics, register cache and application session. Configure the broker ACLs for the stove topics below. Stove firmware credentials may be shared and MQTT traffic is often unencrypted; use a trusted LAN.
 
 Topics are `navel/<MAC>` and `master/responses/navel/<MAC>`, with 12 uppercase hexadecimal MAC digits. Retained responses are ignored and commands are never retained or automatically retried.
 
@@ -23,3 +24,60 @@ Existing entity IDs and device registrations are retained; switching connection 
 Compatibility depends on the Navel protocol and a valid register map for the actual stove. A vendor hostname such as `remote.mcz.it` alone does not establish compatibility.
 
 Register reads wait until the stove answers the Identity query. The endpoint must make the current Identity announcement available when the client connects. The learned registration code is saved in the Home Assistant private device cache for later starts and redacted from diagnostics.
+
+## Stoves that use MQTTS (port 8883)
+Some Wi-Fi modules connect to the vendor hostname over MQTT with TLS (MQTTS) on port 8883. If your broker only listens on plain MQTT (port 1883), the stove never connects. The module gives up after about 20 seconds, drops its Wi-Fi connection and starts over, which can look like a Wi-Fi or network problem. Check your broker logs or capture the traffic: connection attempts on port 8883 mean you need a TLS listener.
+
+The module accepts a self-signed certificate, so you can create your own certificate authority and server certificate. Replace `<vendor-hostname>` with the hostname from step 4 (for example `nobis.agua-iot.com`) and `<broker-ip>` with the IP address of your broker:
+
+```sh
+# Certificate authority
+openssl req -x509 -newkey rsa:2048 -days 3650 -nodes \
+  -keyout ca.key -out ca.crt -subj "/CN=Local-Stove-CA"
+
+# Server certificate for the vendor hostname
+cat > san.cnf <<'EOF'
+[req]
+distinguished_name = req_distinguished_name
+req_extensions = v3_req
+prompt = no
+
+[req_distinguished_name]
+CN = <vendor-hostname>
+
+[v3_req]
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = <vendor-hostname>
+IP.1 = <broker-ip>
+EOF
+
+openssl req -newkey rsa:2048 -nodes \
+  -keyout server.key -out server.csr -config san.cnf
+
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -out server.crt -days 3650 -extensions v3_req -extfile san.cnf
+```
+
+Then add a TLS listener next to the plain listener. For a standalone Mosquitto broker:
+
+```
+listener 1883 0.0.0.0
+allow_anonymous false
+password_file /mosquitto/config/passwd
+
+# MQTTS listener for the stove
+listener 8883 0.0.0.0
+cafile /mosquitto/certs/ca.crt
+certfile /mosquitto/certs/server.crt
+keyfile /mosquitto/certs/server.key
+tls_version tlsv1.2
+require_certificate false
+```
+
+With the Home Assistant Mosquitto app, copy `server.crt` and `server.key` to the `/ssl` folder and set `certfile` and `keyfile` in the app configuration; the app then also listens for TLS on port 8883.
+
+Home Assistant itself can keep connecting over plain MQTT on port 1883.
+
+After you restart the broker, the stove connections should show in the broker logs. If Agua IOT does not answer the stove within about 20 to 30 seconds, the stove drops the connection and tries again, so make sure local MQTT mode is enabled in Agua IOT and connected to the same broker.
