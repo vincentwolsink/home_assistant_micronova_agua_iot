@@ -18,6 +18,7 @@
     "climate.app-o-bien_canalization_2_set": "Canalization 2",
     "climate.app-o-bien_vent_main_set": "Vent main",
     "number.app-o-bien_power_set": "Power",
+    "sensor.app-o-bien_accensioni_get": "Ignitions",
     "sensor.app-o-bien_alarms_get": "Alarm",
     "sensor.app-o-bien_eeprom_writes_per_day": "EEPROM Writes (today)",
     "sensor.app-o-bien_ore_lavoro_par_get": "Partial Hours",
@@ -154,8 +155,12 @@
     "switch.mcz_eco_stop_set": "ECO Stop"
   },
   "nobis_a11": {
+    "binary_sensor.nobis_a11_popup_door_open_get": "Door Open",
+    "binary_sensor.nobis_a11_popup_pa_get": "Pressure Sensor Fault",
     "binary_sensor.nobis_a11_popup_pellet_empty_get": "Pellet Empty",
     "binary_sensor.nobis_a11_popup_pellet_open_get": "Pellet Hopper Open",
+    "binary_sensor.nobis_a11_popup_tcj_get": "Thermocouple J Fault",
+    "binary_sensor.nobis_a11_popup_tck_get": "Thermocouple K Fault",
     "button.nobis_a11_sync_clock": "Sync Clock",
     "climate.nobis_a11": null,
     "climate.nobis_a11_vent_front_set": "Vent front",
@@ -174,8 +179,12 @@
     "switch.nobis_a11_fun_pwf_set": "Powerful Mode"
   },
   "nobis_canalization": {
+    "binary_sensor.nobis_canalization_popup_door_open_get": "Door Open",
+    "binary_sensor.nobis_canalization_popup_pa_get": "Pressure Sensor Fault",
     "binary_sensor.nobis_canalization_popup_pellet_empty_get": "Pellet Empty",
     "binary_sensor.nobis_canalization_popup_pellet_open_get": "Pellet Hopper Open",
+    "binary_sensor.nobis_canalization_popup_tcj_get": "Thermocouple J Fault",
+    "binary_sensor.nobis_canalization_popup_tck_get": "Thermocouple K Fault",
     "button.nobis_canalization_sync_clock": "Sync Clock",
     "climate.nobis_canalization": null,
     "climate.nobis_canalization_canalization_dx_set": "Canalization dx",
@@ -196,8 +205,12 @@
     "switch.nobis_canalization_fun_pwf_set": "Powerful Mode"
   },
   "nobis_canalization2": {
+    "binary_sensor.nobis_canalization2_popup_door_open_get": "Door Open",
+    "binary_sensor.nobis_canalization2_popup_pa_get": "Pressure Sensor Fault",
     "binary_sensor.nobis_canalization2_popup_pellet_empty_get": "Pellet Empty",
     "binary_sensor.nobis_canalization2_popup_pellet_open_get": "Pellet Hopper Open",
+    "binary_sensor.nobis_canalization2_popup_tcj_get": "Thermocouple J Fault",
+    "binary_sensor.nobis_canalization2_popup_tck_get": "Thermocouple K Fault",
     "button.nobis_canalization2_sync_clock": "Sync Clock",
     "climate.nobis_canalization2": null,
     "climate.nobis_canalization2_canalization_dx_set": "Canalization dx",
@@ -218,8 +231,12 @@
     "switch.nobis_canalization2_fun_pwf_set": "Powerful Mode"
   },
   "nobis_fi": {
+    "binary_sensor.nobis_fi_popup_door_open_get": "Door Open",
+    "binary_sensor.nobis_fi_popup_pa_get": "Pressure Sensor Fault",
     "binary_sensor.nobis_fi_popup_pellet_empty_get": "Pellet Empty",
     "binary_sensor.nobis_fi_popup_pellet_open_get": "Pellet Hopper Open",
+    "binary_sensor.nobis_fi_popup_tcj_get": "Thermocouple J Fault",
+    "binary_sensor.nobis_fi_popup_tck_get": "Thermocouple K Fault",
     "button.nobis_fi_sync_clock": "Sync Clock",
     "climate.nobis_fi": null,
     "climate.nobis_fi_vent_front_set": "Vent front",
@@ -238,9 +255,13 @@
     "switch.nobis_fi_fun_pwf_set": "Powerful Mode"
   },
   "nobis_hybrid": {
+    "binary_sensor.nobis_hybrid_popup_door_open_get": "Door Open",
+    "binary_sensor.nobis_hybrid_popup_pa_get": "Pressure Sensor Fault",
     "binary_sensor.nobis_hybrid_popup_pellet_empty_get": "Pellet Empty",
     "binary_sensor.nobis_hybrid_popup_pellet_open_get": "Pellet Hopper Open",
     "binary_sensor.nobis_hybrid_popup_riserva_wood_get": "Wood Reserve",
+    "binary_sensor.nobis_hybrid_popup_tcj_get": "Thermocouple J Fault",
+    "binary_sensor.nobis_hybrid_popup_tck_get": "Thermocouple K Fault",
     "button.nobis_hybrid_sync_clock": "Sync Clock",
     "climate.nobis_hybrid": null,
     "climate.nobis_hybrid_vent_front_set": "Vent front",
@@ -261,8 +282,12 @@
     "switch.nobis_hybrid_fun_pwf_set": "Powerful Mode"
   },
   "nobis_turbo": {
+    "binary_sensor.nobis_turbo_popup_door_open_get": "Door Open",
+    "binary_sensor.nobis_turbo_popup_pa_get": "Pressure Sensor Fault",
     "binary_sensor.nobis_turbo_popup_pellet_empty_get": "Pellet Empty",
     "binary_sensor.nobis_turbo_popup_pellet_open_get": "Pellet Hopper Open",
+    "binary_sensor.nobis_turbo_popup_tcj_get": "Thermocouple J Fault",
+    "binary_sensor.nobis_turbo_popup_tck_get": "Thermocouple K Fault",
     "button.nobis_turbo_sync_clock": "Sync Clock",
     "climate.nobis_turbo": null,
     "climate.nobis_turbo_vent_front_set": "Vent front",
@@ -281,9 +306,13 @@
     "switch.nobis_turbo_fun_pwf_set": "Powerful Mode"
   },
   "nobis_vent_rear": {
+    "binary_sensor.nobis_vent_rear_popup_door_open_get": "Door Open",
+    "binary_sensor.nobis_vent_rear_popup_pa_get": "Pressure Sensor Fault",
     "binary_sensor.nobis_vent_rear_popup_pellet_empty_get": "Pellet Empty",
     "binary_sensor.nobis_vent_rear_popup_pellet_open_get": "Pellet Hopper Open",
     "binary_sensor.nobis_vent_rear_popup_riserva_wood_get": "Wood Reserve",
+    "binary_sensor.nobis_vent_rear_popup_tcj_get": "Thermocouple J Fault",
+    "binary_sensor.nobis_vent_rear_popup_tck_get": "Thermocouple K Fault",
     "binary_sensor.nobis_vent_rear_thermostat_contact_get": "External Thermostat",
     "button.nobis_vent_rear_sync_clock": "Sync Clock",
     "climate.nobis_vent_rear": null,
@@ -307,8 +336,17 @@
     "switch.nobis_vent_rear_fun_pwf_set": "Powerful Mode"
   },
   "nobis_water": {
+    "binary_sensor.nobis_water_popup_boiler_fault_get": "Boiler Fault",
+    "binary_sensor.nobis_water_popup_brazier_clr_get": "Brazier Cleaning",
+    "binary_sensor.nobis_water_popup_door_open_get": "Door Open",
+    "binary_sensor.nobis_water_popup_pa_get": "Pressure Sensor Fault",
     "binary_sensor.nobis_water_popup_pellet_empty_get": "Pellet Empty",
     "binary_sensor.nobis_water_popup_pellet_open_get": "Pellet Hopper Open",
+    "binary_sensor.nobis_water_popup_pufferh_fault_get": "Puffer Fault",
+    "binary_sensor.nobis_water_popup_pwmp_fault_get": "Pump Fault",
+    "binary_sensor.nobis_water_popup_tcj_get": "Thermocouple J Fault",
+    "binary_sensor.nobis_water_popup_tck_get": "Thermocouple K Fault",
+    "binary_sensor.nobis_water_popup_water_fault_get": "Water Fault",
     "button.nobis_water_sync_clock": "Sync Clock",
     "climate.nobis_water": null,
     "climate.nobis_water_vent_front2_set": "Vent front",
@@ -468,6 +506,7 @@
     "button.ravelli_sync_clock": "Sync Clock",
     "climate.ravelli": null,
     "number.ravelli_power_set": "Power",
+    "sensor.ravelli_accensioni_get": "Ignitions",
     "sensor.ravelli_alarms_get": "Alarm",
     "sensor.ravelli_eeprom_writes_per_day": "EEPROM Writes (today)",
     "sensor.ravelli_ore_lavoro_par_get": "Partial Hours",
@@ -497,6 +536,7 @@
     "climate.ravelli_canalization_single": null,
     "climate.ravelli_canalization_single_canalization_single_vent_set": "Canalization Single",
     "number.ravelli_canalization_single_power_set": "Power",
+    "sensor.ravelli_canalization_single_accensioni_get": "Ignitions",
     "sensor.ravelli_canalization_single_alarms_get": "Alarm",
     "sensor.ravelli_canalization_single_eeprom_writes_per_day": "EEPROM Writes (today)",
     "sensor.ravelli_canalization_single_ore_lavoro_par_get": "Partial Hours",
