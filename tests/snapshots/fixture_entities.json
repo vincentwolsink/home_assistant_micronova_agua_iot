@@ -364,7 +364,8 @@
     "switch.piazza_vent_front_natural_mode_manual_set": "Natural Mode"
   },
   "piazzetta_hybrid": {
-    "binary_sensor.piazzetta_hybrid_ris_pellet_ris_get": "Pellets Depleted",
+    "binary_sensor.piazzetta_hybrid_ris_pellet_empty_get": "Pellet Hopper Empty",
+    "binary_sensor.piazzetta_hybrid_ris_pellet_ris_get": "Pellet Level Low",
     "binary_sensor.piazzetta_hybrid_thermostat_contact_get": "External Thermostat",
     "button.piazzetta_hybrid_sync_clock": "Sync Clock",
     "climate.piazzetta_hybrid": null,
@@ -389,7 +390,8 @@
     "sensor.piazzetta_hybrid_type_combustible_get": "Fuel"
   },
   "piazzetta_multifire": {
-    "binary_sensor.piazzetta_multifire_ris_pellet_ris_get": "Pellets Depleted",
+    "binary_sensor.piazzetta_multifire_ris_pellet_empty_get": "Pellet Hopper Empty",
+    "binary_sensor.piazzetta_multifire_ris_pellet_ris_get": "Pellet Level Low",
     "binary_sensor.piazzetta_multifire_thermostat_contact_get": "External Thermostat",
     "button.piazzetta_multifire_sync_clock": "Sync Clock",
     "climate.piazzetta_multifire": null,
@@ -410,7 +412,8 @@
     "switch.piazzetta_multifire_natural_mode_manual_set": "Natural Mode"
   },
   "piazzetta_multifire_sweetair": {
-    "binary_sensor.piazzetta_multifire_sweetair_ris_pellet_ris_get": "Pellets Depleted",
+    "binary_sensor.piazzetta_multifire_sweetair_ris_pellet_empty_get": "Pellet Hopper Empty",
+    "binary_sensor.piazzetta_multifire_sweetair_ris_pellet_ris_get": "Pellet Level Low",
     "binary_sensor.piazzetta_multifire_sweetair_thermostat_contact_get": "External Thermostat",
     "button.piazzetta_multifire_sweetair_sync_clock": "Sync Clock",
     "climate.piazzetta_multifire_sweetair": null,
@@ -439,7 +442,8 @@
     "sensor.piazzetta_multifire_sweetair_temp_gas_flue_get": "Smoke Temperature"
   },
   "piazzetta_pellet_level": {
-    "binary_sensor.piazzetta_pellet_level_ris_pellet_ris_get": "Pellets Depleted",
+    "binary_sensor.piazzetta_pellet_level_ris_pellet_empty_get": "Pellet Hopper Empty",
+    "binary_sensor.piazzetta_pellet_level_ris_pellet_ris_get": "Pellet Level Low",
     "binary_sensor.piazzetta_pellet_level_thermostat_contact_get": "External Thermostat",
     "button.piazzetta_pellet_level_sync_clock": "Sync Clock",
     "climate.piazzetta_pellet_level": null,

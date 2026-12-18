@@ -312,7 +312,14 @@ ENDPOINTS = {
 BINARY_SENSORS = (
     AguaIOTBinarySensorEntityDescription(
         key="ris_pellet_ris_get",
-        name="Pellets Depleted",
+        name="Pellet Level Low",
+        icon="mdi:fire",
+        icon_on="mdi:fire-alert",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+    ),
+    AguaIOTBinarySensorEntityDescription(
+        key="ris_pellet_empty_get",
+        name="Pellet Hopper Empty",
         icon="mdi:fire",
         icon_on="mdi:fire-alert",
         device_class=BinarySensorDeviceClass.PROBLEM,
