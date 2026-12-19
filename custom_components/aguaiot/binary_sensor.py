@@ -65,5 +65,8 @@ class AguaIOTHeatingBinarySensor(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def is_on(self):
-        """Return the state of the sensor."""
-        return bool(self._device.get_register_value(self.entity_description.key))
+        """Return the state of the sensor, None while the value is unknown."""
+        value = self._device.get_register_value(self.entity_description.key)
+        if value is None:
+            return None
+        return bool(value)
