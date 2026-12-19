@@ -325,6 +325,13 @@ BINARY_SENSORS = (
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     AguaIOTBinarySensorEntityDescription(
+        key="pellet_reserve_get",
+        name="Pellet Level Low",
+        icon="mdi:fire",
+        icon_on="mdi:fire-alert",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+    ),
+    AguaIOTBinarySensorEntityDescription(
         key="popup_riserva_wood_get",
         name="Wood Reserve",
         icon="mdi:fire",
