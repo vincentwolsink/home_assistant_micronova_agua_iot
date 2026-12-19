@@ -131,7 +131,7 @@ class TestPlatformsWithoutDeviceData:
             number_entity,
         ) = entities
         assert sensor_entity.state is None
-        assert binary_sensor_entity.state == "off"
+        assert binary_sensor_entity.state is None
         assert switch_entity.state == "off"
         assert select_entity.state is None
         assert number_entity.state is None
@@ -160,6 +160,17 @@ class TestPlatformsWithDeviceData:
         number_entity = entities[-1]
         assert number_entity.native_min_value == 15
         assert number_entity.native_max_value == 30
+
+    @pytest.mark.parametrize(("value", "state"), [(0, "off"), (1, "on")])
+    def test_binary_sensor_state(self, aguaiot_mock, value, state):
+        register_map = {
+            "standby_set": dict(
+                REGISTER_MAP["standby_set"], value_raw=str(value), value=value
+            )
+        }
+        device = build_device_from_fixture(aguaiot_mock, "test", register_map)
+        binary_sensor_entity = make_entities(aguaiot_mock, device)[1]
+        assert binary_sensor_entity.state == state
 
 
 def test_eeprom_writes_sensor_is_diagnostic(aguaiot_mock):
