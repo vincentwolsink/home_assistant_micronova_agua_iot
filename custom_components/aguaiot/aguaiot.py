@@ -747,7 +747,12 @@ class Device:
             return {item["lang"] for item in self.get_register(key).get("enc_val")}
         return set()
 
-    def get_register_enabled(self, key):
+    def get_register_enabled(self, key, unread_enabled=False):
+        """Return whether the register is enabled by its enable register.
+
+        With unread_enabled, a register whose enable register has not been
+        read (no value) counts as enabled instead of disabled.
+        """
         enable_key = with_role(key, "enable")
         if enable_key not in self.__register_map_dict:
             # The enable register may be named without the variant digit of
@@ -762,13 +767,17 @@ class Device:
         if self.get_register(enable_key).get("reg_type") != "ENABLE":
             raise AguaIOTError(f"Not a register of type ENABLE: {key}")
 
+        enable_value = self.get_register_value(enable_key)
+        if enable_value is None and unread_enabled:
+            return True
+
         if "enable_val" in self.get_register(enable_key):
             enabled_values = [
                 d["value"] for d in self.get_register(enable_key).get("enable_val")
             ]
-            return self.get_register_value(enable_key) in enabled_values
+            return enable_value in enabled_values
         else:
-            return self.get_register_value(enable_key) == 1
+            return enable_value == 1
 
     async def set_register_value(
         self, key, value, limit_value_raw=False, allow_described: bool = False

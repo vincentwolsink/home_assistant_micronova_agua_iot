@@ -70,3 +70,23 @@ async def test_pellet_reserve_low(aguaiot_mock):
 async def test_pellet_reserve_disabled(aguaiot_mock):
     entity = await reserve_entity(aguaiot_mock, klover_register_map(0, 0))
     assert entity is None
+
+
+@pytest.mark.asyncio
+async def test_pellet_reserve_enable_unread_at_setup(aguaiot_mock):
+    """An enable register missing from the first read must not drop the entity.
+
+    Entities are bound once at setup. When the buffer read that setup uses
+    does not return the enable register (the Wi-Fi module answered with a
+    reading error or left the offset out), the entity is created and stays
+    unknown until the register is read, instead of being skipped until the
+    next restart.
+    """
+    register_map = klover_register_map(2, 0)
+    register_map["pellet_reserve_enable"]["value_raw"] = None
+    register_map["pellet_reserve_enable"]["value"] = None
+    register_map[KEY]["value_raw"] = None
+    register_map[KEY]["value"] = None
+    entity = await reserve_entity(aguaiot_mock, register_map)
+    assert entity is not None
+    assert entity.is_on is None

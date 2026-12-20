@@ -98,7 +98,10 @@ def bind_descriptions(device, descriptions, check_enabled=True):
     register is bound only once.
 
     With check_enabled, only enabled registers are bound, unless the
-    description has ``force_enabled`` set.
+    description has ``force_enabled`` set. A register whose enable register
+    was not read is bound too: descriptions are bound once at setup, so
+    skipping it would drop the entity until the next restart whenever the
+    first read misses the enable register.
     """
     descriptions = list(descriptions)
     claimed: set[str] = set()
@@ -117,7 +120,7 @@ def bind_descriptions(device, descriptions, check_enabled=True):
                 if (
                     check_enabled
                     and not getattr(description, "force_enabled", False)
-                    and not device.get_register_enabled(key)
+                    and not device.get_register_enabled(key, unread_enabled=True)
                 ):
                     continue
                 claimed.add(key)
