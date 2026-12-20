@@ -9,7 +9,7 @@ from homeassistant.helpers.update_coordinator import (
 
 from .aguaiot import AguaIOTError
 from .const import DOMAIN, NUMBERS
-from .registers import bind_descriptions
+from .registers import bind_descriptions, register_disabled
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -79,7 +79,21 @@ class AguaIOTHeatingNumber(CoordinatorEntity, NumberEntity):
     def native_max_value(self):
         return self._device.get_register_value_max(self.entity_description.key)
 
+    @property
+    def available(self):
+        """Unavailable when a read enable register disables the register."""
+        return super().available and not register_disabled(
+            self._device, self.entity_description
+        )
+
+    def _raise_if_disabled(self):
+        if register_disabled(self._device, self.entity_description):
+            raise HomeAssistantError(
+                f"'{self._device.name} {self.entity_description.name}' is disabled on this device"
+            )
+
     async def async_set_native_value(self, value):
+        self._raise_if_disabled()
         try:
             await self._device.set_register_value(self.entity_description.key, value)
             await self.coordinator.async_request_refresh()

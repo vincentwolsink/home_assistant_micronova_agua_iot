@@ -29,7 +29,10 @@ async def test_async_set_native_value_failure_raises(aguaiot_mock, fixture_data)
     entity = number.AguaIOTHeatingNumber(
         coordinator_mock,
         device,
-        const.AguaIOTNumberEntityDescription(key="power_set", name="Power"),
+        # Like the Power number in NUMBERS: power_enable is 0 on this stove.
+        const.AguaIOTNumberEntityDescription(
+            key="power_set", name="Power", force_enabled=True
+        ),
     )
 
     with pytest.raises(HomeAssistantError, match="EEPROM write limit reached"):

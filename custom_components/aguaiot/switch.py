@@ -9,7 +9,7 @@ from homeassistant.helpers.update_coordinator import (
 
 from .aguaiot import AguaIOTError
 from .const import DOMAIN, SWITCHES
-from .registers import bind_descriptions
+from .registers import bind_descriptions, register_disabled
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,8 +65,22 @@ class AguaIOTHeatingSwitch(CoordinatorEntity, SwitchEntity):
             return None
         return bool(value)
 
+    @property
+    def available(self):
+        """Unavailable when a read enable register disables the register."""
+        return super().available and not register_disabled(
+            self._device, self.entity_description
+        )
+
+    def _raise_if_disabled(self):
+        if register_disabled(self._device, self.entity_description):
+            raise HomeAssistantError(
+                f"'{self._device.name} {self.entity_description.name}' is disabled on this device"
+            )
+
     async def async_turn_off(self):
         """Turn device off."""
+        self._raise_if_disabled()
         try:
             await self._device.set_register_value(self.entity_description.key, 0)
             await self.coordinator.async_request_refresh()
@@ -77,6 +91,7 @@ class AguaIOTHeatingSwitch(CoordinatorEntity, SwitchEntity):
 
     async def async_turn_on(self):
         """Turn device on."""
+        self._raise_if_disabled()
         try:
             await self._device.set_register_value(self.entity_description.key, 1)
             await self.coordinator.async_request_refresh()

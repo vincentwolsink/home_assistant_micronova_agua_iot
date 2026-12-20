@@ -88,6 +88,19 @@ class RegisterAliases:
         return None
 
 
+def register_disabled(device, description) -> bool:
+    """Return True when the bound register is disabled by a read enable register.
+
+    An entity can be bound while its enable register is unread. When a later
+    read shows the feature disabled, writable entities must not write to it.
+    An unread enable register does not count as disabled, and descriptions
+    with ``force_enabled`` are never disabled.
+    """
+    if getattr(description, "force_enabled", False):
+        return False
+    return not device.get_register_enabled(description.key, unread_enabled=True)
+
+
 def bind_descriptions(device, descriptions, check_enabled=True):
     """Bind entity descriptions to the registers of a device.
 
