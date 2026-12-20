@@ -99,15 +99,20 @@ def bind_descriptions(device, descriptions, check_enabled=True):
 
     With check_enabled, only enabled registers are bound, unless the
     description has ``force_enabled`` set. A register whose enable register
-    was not read is bound too: descriptions are bound once at setup, so
-    skipping it would drop the entity until the next restart whenever the
-    first read misses the enable register.
+    was not read is bound too, after all enabled registers: descriptions are
+    bound once at setup, so skipping it would drop the entity until the next
+    restart whenever the first read misses the enable register. An enabled
+    variant is preferred over such a register, but a variant never takes a
+    register that a description still to be bound names directly.
     """
     descriptions = list(descriptions)
     claimed: set[str] = set()
     bound: dict[int, str] = {}
 
-    for exact in (True, False):
+    def is_forced(description):
+        return not check_enabled or getattr(description, "force_enabled", False)
+
+    def bind_pass(exact, unread_enabled, reserved=frozenset()):
         for index, description in enumerate(descriptions):
             if index in bound:
                 continue
@@ -115,17 +120,31 @@ def bind_descriptions(device, descriptions, check_enabled=True):
             if exact:
                 candidates = [k for k in candidates if k == description.key.lower()]
             for key in candidates:
-                if key in claimed:
+                if key in claimed or (not exact and key in reserved):
                     continue
-                if (
-                    check_enabled
-                    and not getattr(description, "force_enabled", False)
-                    and not device.get_register_enabled(key, unread_enabled=True)
+                if not is_forced(description) and not device.get_register_enabled(
+                    key, unread_enabled=unread_enabled
                 ):
                     continue
                 claimed.add(key)
                 bound[index] = key
                 break
+
+    bind_pass(exact=True, unread_enabled=False)
+    # Registers named directly by a description that is only bound in the
+    # unread pass below, kept from the variants of the other descriptions.
+    reserved = {
+        description.key.lower()
+        for index, description in enumerate(descriptions)
+        if index not in bound
+        and description.key.lower() in device.register_aliases(description.key)
+        and description.key.lower() not in claimed
+        and device.get_register_enabled(description.key.lower(), unread_enabled=True)
+    }
+    bind_pass(exact=False, unread_enabled=False, reserved=reserved)
+    if check_enabled:
+        bind_pass(exact=True, unread_enabled=True)
+        bind_pass(exact=False, unread_enabled=True)
 
     return [
         dataclasses.replace(descriptions[i], key=bound[i])

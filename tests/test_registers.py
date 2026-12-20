@@ -172,3 +172,62 @@ def test_bind_descriptions(aguaiot_mock):
 
     bound = registers.bind_descriptions(device, [Description("vent_rear2_get", True)])
     assert [d.key for d in bound] == ["vent_rear_get"]
+
+
+def unread(device_values, aguaiot_mock, unread_keys):
+    """Build a device whose unread_keys were not returned by the buffer read."""
+    register_map = {
+        key: make_register(
+            key,
+            offset,
+            value,
+            reg_type="ENABLE" if key.endswith("_enable") else "GET",
+        )
+        for offset, (key, value) in enumerate(device_values.items(), start=1)
+    }
+    for key in unread_keys:
+        register_map[key]["value_raw"] = None
+        register_map[key]["value"] = None
+    return build_device_from_fixture(aguaiot_mock, "test", register_map)
+
+
+def test_bind_descriptions_unread_enable(aguaiot_mock):
+    """A register whose enable register was not read is still bound."""
+    device = unread(
+        {"vent_rear_enable": 1, "vent_rear_get": 1}, aguaiot_mock, ["vent_rear_enable"]
+    )
+    bound = registers.bind_descriptions(device, [Description("vent_rear_get")])
+    assert [d.key for d in bound] == ["vent_rear_get"]
+
+
+def test_bind_descriptions_enabled_variant_before_unread_exact(aguaiot_mock):
+    """An enabled variant wins over an exact register with an unread enable."""
+    device = unread(
+        {
+            "temp_air_enable": 1,
+            "temp_air_get": 20,
+            "temp_air2_enable": 1,
+            "temp_air2_get": 21,
+        },
+        aguaiot_mock,
+        ["temp_air_enable"],
+    )
+    bound = registers.bind_descriptions(device, [Description("temp_air_get")])
+    assert [d.key for d in bound] == ["temp_air2_get"]
+
+
+def test_bind_descriptions_unread_exact_stays_reserved(aguaiot_mock):
+    """A variant does not take a register another description names exactly,
+    also when that register is only bound because its enable was not read."""
+    device = unread(
+        {
+            "vent_front_enable": 1,
+            "vent_front_get": 2,
+        },
+        aguaiot_mock,
+        ["vent_front_enable"],
+    )
+    bound = registers.bind_descriptions(
+        device, [Description("vent_front2_get"), Description("vent_front_get")]
+    )
+    assert [d.key for d in bound] == ["vent_front_get"]
