@@ -37,6 +37,7 @@ from .const import (
     STATUS_OFF,
     WATER_VARIANTS,
 )
+from .entity_binding import setup_bound_entities
 from .registers import canonical_key
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     fan_modes_fix = device_fixes.get(CONF_FAN_MODES_FIX, False)
 
     entities = []
+    binders = []
     for device in agua.devices:
         stove = AguaIOTAirDevice(coordinator, device)
         entities.append(stove)
@@ -97,18 +99,24 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         ):
             entities.append(AguaIOTWaterDevice(coordinator, device, stove))
 
-        for description in _canalization_descriptions(device):
-            entities.append(
-                AguaIOTCanalizationDevice(
-                    coordinator,
-                    device,
-                    description,
-                    stove,
-                    fan_modes_fix=fan_modes_fix,
-                )
+        binders.append(
+            (
+                _CanalizationBinder(device),
+                lambda description, device=device, stove=stove: (
+                    AguaIOTCanalizationDevice(
+                        coordinator,
+                        device,
+                        description,
+                        stove,
+                        fan_modes_fix=fan_modes_fix,
+                    )
+                ),
             )
+        )
 
-    async_add_entities(entities, True)
+    setup_bound_entities(
+        config_entry, coordinator, async_add_entities, binders, entities=entities
+    )
 
     platform = entity_platform.async_get_current_platform()
     platform.async_register_entity_service(
@@ -118,12 +126,38 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     )
 
 
-def _canalization_descriptions(device):
+class _CanalizationBinder:
+    """Bind the canalizations, also once an unread enable register is read.
+
+    See ``DescriptionBinder`` in registers.py.
+    """
+
+    def __init__(self, device):
+        self._device = device
+        self._bound: set[str] = set()
+        self.pending = False
+
+    def bind(self):
+        unread: list[str] = []
+        descriptions = [
+            description
+            for description in _canalization_descriptions(self._device, unread)
+            if description.key not in self._bound
+        ]
+        self._bound.update(description.key for description in descriptions)
+        self.pending = bool(unread)
+        return descriptions
+
+
+def _canalization_descriptions(device, unread=None):
     """Return the canalization descriptions bound to the device registers.
 
     The description keys are matched against the canonical register keys, so
     naming variants (``vent_front2_set``, ``canalization_2dx_set``) are found
     as well. The entity keeps the real register key.
+
+    Canalizations skipped because their enable register has not been read
+    are added to the unread list, when given.
     """
     descriptions = []
     bound = set()
@@ -146,13 +180,14 @@ def _canalization_descriptions(device):
                 # Enabled when any variant of the enable register is
                 # (vent_front_enable or vent_front2_enable). Without an
                 # enable register, the canalization is always enabled.
-                enabled = any(
-                    device.get_register_enabled(k)
-                    for k in device.register_aliases(enable_key) or [enable_key]
-                )
+                enable_keys = device.register_aliases(enable_key) or [enable_key]
             else:
-                enabled = device.get_register_enabled(key)
-            if not enabled:
+                enable_keys = [key]
+            if not any(device.get_register_enabled(k) for k in enable_keys):
+                if unread is not None and any(
+                    device.get_register_enable_unread(k) for k in enable_keys
+                ):
+                    unread.append(match.group(0))
                 continue
 
             bound.add(match.group(0))

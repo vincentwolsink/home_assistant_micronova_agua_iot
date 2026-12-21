@@ -9,7 +9,8 @@ from homeassistant.helpers.update_coordinator import (
 
 from .aguaiot import AguaIOTError
 from .const import DOMAIN, SELECTS
-from .registers import bind_descriptions
+from .entity_binding import setup_bound_entities
+from .registers import DescriptionBinder
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -18,12 +19,20 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinator = config_entry.runtime_data
     agua = coordinator.agua
 
-    selects = []
-    for device in agua.devices:
-        for select in bind_descriptions(device, SELECTS):
-            selects.append(AguaIOTHeatingSelect(coordinator, device, select))
-
-    async_add_entities(selects, True)
+    setup_bound_entities(
+        config_entry,
+        coordinator,
+        async_add_entities,
+        [
+            (
+                DescriptionBinder(device, SELECTS),
+                lambda description, device=device: AguaIOTHeatingSelect(
+                    coordinator, device, description
+                ),
+            )
+            for device in agua.devices
+        ],
+    )
 
 
 class AguaIOTHeatingSelect(CoordinatorEntity, SelectEntity):

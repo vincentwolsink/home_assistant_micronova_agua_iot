@@ -9,7 +9,8 @@ from homeassistant.helpers.update_coordinator import (
 
 from .aguaiot import AguaIOTError
 from .const import DOMAIN, NUMBERS
-from .registers import bind_descriptions
+from .entity_binding import setup_bound_entities
+from .registers import DescriptionBinder
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -18,7 +19,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinator = config_entry.runtime_data
     agua = coordinator.agua
 
-    numbers = []
+    binders = []
     for device in agua.devices:
         hybrid = "power_wood_set" in device.registers
 
@@ -29,10 +30,16 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             or (number.hybrid_exclude and not hybrid)
             or (not number.hybrid_only and not number.hybrid_exclude)
         ]
-        for number in bind_descriptions(device, descriptions):
-            numbers.append(AguaIOTHeatingNumber(coordinator, device, number))
+        binders.append(
+            (
+                DescriptionBinder(device, descriptions),
+                lambda description, device=device: AguaIOTHeatingNumber(
+                    coordinator, device, description
+                ),
+            )
+        )
 
-    async_add_entities(numbers, True)
+    setup_bound_entities(config_entry, coordinator, async_add_entities, binders)
 
 
 class AguaIOTHeatingNumber(CoordinatorEntity, NumberEntity):

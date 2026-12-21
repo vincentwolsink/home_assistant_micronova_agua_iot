@@ -5,24 +5,31 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .const import BINARY_SENSORS, DOMAIN
-from .registers import bind_descriptions
+from .entity_binding import setup_bound_entities
+from .registers import DescriptionBinder
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinator = config_entry.runtime_data
     agua = coordinator.agua
 
-    sensors = []
+    binders = []
     for device in agua.devices:
         hybrid = "power_wood_set" in device.registers
 
         descriptions = [
             sensor for sensor in BINARY_SENSORS if not sensor.hybrid_only or hybrid
         ]
-        for sensor in bind_descriptions(device, descriptions):
-            sensors.append(AguaIOTHeatingBinarySensor(coordinator, device, sensor))
+        binders.append(
+            (
+                DescriptionBinder(device, descriptions),
+                lambda description, device=device: AguaIOTHeatingBinarySensor(
+                    coordinator, device, description
+                ),
+            )
+        )
 
-    async_add_entities(sensors, True)
+    setup_bound_entities(config_entry, coordinator, async_add_entities, binders)
 
 
 class AguaIOTHeatingBinarySensor(CoordinatorEntity, BinarySensorEntity):

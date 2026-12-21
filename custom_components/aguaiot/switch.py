@@ -9,7 +9,8 @@ from homeassistant.helpers.update_coordinator import (
 
 from .aguaiot import AguaIOTError
 from .const import DOMAIN, SWITCHES
-from .registers import bind_descriptions
+from .entity_binding import setup_bound_entities
+from .registers import DescriptionBinder
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -18,12 +19,20 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinator = config_entry.runtime_data
     agua = coordinator.agua
 
-    switches = []
-    for device in agua.devices:
-        for switch in bind_descriptions(device, SWITCHES):
-            switches.append(AguaIOTHeatingSwitch(coordinator, device, switch))
-
-    async_add_entities(switches, True)
+    setup_bound_entities(
+        config_entry,
+        coordinator,
+        async_add_entities,
+        [
+            (
+                DescriptionBinder(device, SWITCHES),
+                lambda description, device=device: AguaIOTHeatingSwitch(
+                    coordinator, device, description
+                ),
+            )
+            for device in agua.devices
+        ],
+    )
 
 
 class AguaIOTHeatingSwitch(CoordinatorEntity, SwitchEntity):
@@ -59,8 +68,11 @@ class AguaIOTHeatingSwitch(CoordinatorEntity, SwitchEntity):
 
     @property
     def is_on(self):
-        """Return the state of the sensor."""
-        return bool(self._device.get_register_value(self.entity_description.key))
+        """Return the state of the switch, None while the value is unknown."""
+        value = self._device.get_register_value(self.entity_description.key)
+        if value is None:
+            return None
+        return bool(value)
 
     async def async_turn_off(self):
         """Turn device off."""
