@@ -134,22 +134,24 @@ class _CanalizationBinder:
 
     def __init__(self, device):
         self._device = device
-        self._bound: set[str] = set()
-        self.pending = False
+        # The canalizations whose enable register is unread, None before the
+        # first call. Once read, a canalization is not considered again.
+        self._unread: set[str] | None = None
+
+    @property
+    def pending(self) -> bool:
+        return bool(self._unread)
 
     def bind(self):
         unread: list[str] = []
-        descriptions = [
-            description
-            for description in _canalization_descriptions(self._device, unread)
-            if description.key not in self._bound
-        ]
-        self._bound.update(description.key for description in descriptions)
-        self.pending = bool(unread)
+        descriptions = _canalization_descriptions(
+            self._device, unread, only=self._unread
+        )
+        self._unread = set(unread)
         return descriptions
 
 
-def _canalization_descriptions(device, unread=None):
+def _canalization_descriptions(device, unread=None, only=None):
     """Return the canalization descriptions bound to the device registers.
 
     The description keys are matched against the canonical register keys, so
@@ -157,7 +159,8 @@ def _canalization_descriptions(device, unread=None):
     as well. The entity keeps the real register key.
 
     Canalizations skipped because their enable register has not been read
-    are added to the unread list, when given.
+    are added to the unread list, when given. With only, just the
+    canalizations in it are considered.
     """
     descriptions = []
     bound = set()
@@ -171,6 +174,8 @@ def _canalization_descriptions(device, unread=None):
             match = re.match(canalization.key, canonical)
             # Two variants of the same register describe the same function.
             if not match or match.group(0) in bound:
+                continue
+            if only is not None and match.group(0) not in only:
                 continue
             key = register if match.end() == len(canonical) else match.group(0)
 
@@ -196,6 +201,9 @@ def _canalization_descriptions(device, unread=None):
                 if value := getattr(canalization, field):
                     fields[field] = value.format_map(ids)
             descriptions.append(dataclasses.replace(canalization, **fields))
+    if unread is not None:
+        # A canalization bound through another variant is not unread.
+        unread[:] = list(dict.fromkeys(g for g in unread if g not in bound))
     return descriptions
 
 

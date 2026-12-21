@@ -198,6 +198,61 @@ async def test_canalizations_added_once_enable_registers_read(
     assert platform.listeners == []
 
 
+@pytest.mark.asyncio
+async def test_canalization_read_disabled_is_not_added_later(
+    aguaiot_mock, fixture_data, monkeypatch
+):
+    """A canalization is decided once its enable register is read.
+
+    It is not added when it later turns enabled while another canalization
+    still waits for its enable register.
+    """
+    device = build_device_from_fixture(
+        aguaiot_mock, "loto_multiair", fixture_data["loto_multiair"]
+    )
+    # canalization_1 is unread, canalization_2 reads disabled.
+    state = {"canalization_1_enable": None, "canalization_2_enable": False}
+    original_enabled = device.get_register_enabled
+    original_unread = device.get_register_enable_unread
+    monkeypatch.setattr(
+        device,
+        "get_register_enabled",
+        lambda key: state[key] is True if key in state else original_enabled(key),
+    )
+    monkeypatch.setattr(
+        device,
+        "get_register_enable_unread",
+        lambda key: state[key] is None if key in state else original_unread(key),
+    )
+    monkeypatch.setattr(
+        climate,
+        "entity_platform",
+        SimpleNamespace(async_get_current_platform=lambda: MagicMock()),
+    )
+
+    def canalization_keys():
+        return sorted(
+            e.entity_description.key
+            for e in platform.entities
+            if isinstance(e, climate.AguaIOTCanalizationDevice)
+        )
+
+    platform = Platform(device)
+    await climate.async_setup_entry(None, platform.config_entry, platform.add_entities)
+    assert canalization_keys() == ["vent_main_set"]
+    assert len(platform.listeners) == 1
+
+    state["canalization_2_enable"] = True
+    platform.update()
+    assert canalization_keys() == ["vent_main_set"]
+    assert len(platform.listeners) == 1
+
+    state["canalization_1_enable"] = True
+    platform.update()
+    assert canalization_keys() == ["canalization_1_set", "vent_main_set"]
+    assert platform.listeners == []
+
+
 class FakeDevice:
     """A device with registers, their enable state and naming variants.
 
