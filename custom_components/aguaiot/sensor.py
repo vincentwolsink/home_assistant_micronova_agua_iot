@@ -12,13 +12,15 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .const import DOMAIN, SENSORS
-from .registers import bind_descriptions
+from .entity_binding import setup_bound_entities
+from .registers import DescriptionBinder
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinator = config_entry.runtime_data
     agua = coordinator.agua
 
+    binders = []
     sensors = []
     for device in agua.devices:
         hybrid = "power_wood_set" in device.registers
@@ -30,12 +32,19 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             or (sensor.hybrid_exclude and not hybrid)
             or (not sensor.hybrid_only and not sensor.hybrid_exclude)
         ]
-        for sensor in bind_descriptions(device, descriptions):
-            sensors.append(AguaIOTHeatingSensor(coordinator, device, sensor))
-
+        binders.append(
+            (
+                DescriptionBinder(device, descriptions),
+                lambda description, device=device: AguaIOTHeatingSensor(
+                    coordinator, device, description
+                ),
+            )
+        )
         sensors.append(AguaIOTEepromWritesSensor(coordinator, device))
 
-    async_add_entities(sensors, True)
+    setup_bound_entities(
+        config_entry, coordinator, async_add_entities, binders, entities=sensors
+    )
 
 
 class AguaIOTHeatingSensor(CoordinatorEntity, SensorEntity):

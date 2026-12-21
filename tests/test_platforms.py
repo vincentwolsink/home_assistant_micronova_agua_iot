@@ -132,7 +132,7 @@ class TestPlatformsWithoutDeviceData:
         ) = entities
         assert sensor_entity.state is None
         assert binary_sensor_entity.state is None
-        assert switch_entity.state == "off"
+        assert switch_entity.state is None
         assert select_entity.state is None
         assert number_entity.state is None
 

@@ -37,6 +37,7 @@ from .const import (
     STATUS_OFF,
     WATER_VARIANTS,
 )
+from .entity_binding import setup_bound_entities
 from .registers import canonical_key
 
 _LOGGER = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     fan_modes_fix = device_fixes.get(CONF_FAN_MODES_FIX, False)
 
     entities = []
+    binders = []
     for device in agua.devices:
         stove = AguaIOTAirDevice(coordinator, device)
         entities.append(stove)
@@ -97,18 +99,24 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         ):
             entities.append(AguaIOTWaterDevice(coordinator, device, stove))
 
-        for description in _canalization_descriptions(device):
-            entities.append(
-                AguaIOTCanalizationDevice(
-                    coordinator,
-                    device,
-                    description,
-                    stove,
-                    fan_modes_fix=fan_modes_fix,
-                )
+        binders.append(
+            (
+                _CanalizationBinder(device),
+                lambda description, device=device, stove=stove: (
+                    AguaIOTCanalizationDevice(
+                        coordinator,
+                        device,
+                        description,
+                        stove,
+                        fan_modes_fix=fan_modes_fix,
+                    )
+                ),
             )
+        )
 
-    async_add_entities(entities, True)
+    setup_bound_entities(
+        config_entry, coordinator, async_add_entities, binders, entities=entities
+    )
 
     platform = entity_platform.async_get_current_platform()
     platform.async_register_entity_service(
@@ -118,12 +126,41 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     )
 
 
-def _canalization_descriptions(device):
+class _CanalizationBinder:
+    """Bind the canalizations, also once an unread enable register is read.
+
+    See ``DescriptionBinder`` in registers.py.
+    """
+
+    def __init__(self, device):
+        self._device = device
+        # The canalizations whose enable register is unread, None before the
+        # first call. Once read, a canalization is not considered again.
+        self._unread: set[str] | None = None
+
+    @property
+    def pending(self) -> bool:
+        return bool(self._unread)
+
+    def bind(self):
+        unread: list[str] = []
+        descriptions = _canalization_descriptions(
+            self._device, unread, only=self._unread
+        )
+        self._unread = set(unread)
+        return descriptions
+
+
+def _canalization_descriptions(device, unread=None, only=None):
     """Return the canalization descriptions bound to the device registers.
 
     The description keys are matched against the canonical register keys, so
     naming variants (``vent_front2_set``, ``canalization_2dx_set``) are found
     as well. The entity keeps the real register key.
+
+    Canalizations skipped because their enable register has not been read
+    are added to the unread list, when given. With only, just the
+    canalizations in it are considered.
     """
     descriptions = []
     bound = set()
@@ -138,6 +175,8 @@ def _canalization_descriptions(device):
             # Two variants of the same register describe the same function.
             if not match or match.group(0) in bound:
                 continue
+            if only is not None and match.group(0) not in only:
+                continue
             key = register if match.end() == len(canonical) else match.group(0)
 
             ids = match.groupdict()
@@ -146,13 +185,14 @@ def _canalization_descriptions(device):
                 # Enabled when any variant of the enable register is
                 # (vent_front_enable or vent_front2_enable). Without an
                 # enable register, the canalization is always enabled.
-                enabled = any(
-                    device.get_register_enabled(k)
-                    for k in device.register_aliases(enable_key) or [enable_key]
-                )
+                enable_keys = device.register_aliases(enable_key) or [enable_key]
             else:
-                enabled = device.get_register_enabled(key)
-            if not enabled:
+                enable_keys = [key]
+            if not any(device.get_register_enabled(k) for k in enable_keys):
+                if unread is not None and any(
+                    device.get_register_enable_unread(k) for k in enable_keys
+                ):
+                    unread.append(match.group(0))
                 continue
 
             bound.add(match.group(0))
@@ -161,6 +201,9 @@ def _canalization_descriptions(device):
                 if value := getattr(canalization, field):
                     fields[field] = value.format_map(ids)
             descriptions.append(dataclasses.replace(canalization, **fields))
+    if unread is not None:
+        # A canalization bound through another variant is not unread.
+        unread[:] = list(dict.fromkeys(g for g in unread if g not in bound))
     return descriptions
 
 
