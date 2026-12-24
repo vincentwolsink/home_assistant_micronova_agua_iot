@@ -59,6 +59,7 @@ class AguaIOTNumberEntityDescription(NumberEntityDescription):
 @dataclass
 class AguaIOTButtonEntityDescription(ButtonEntityDescription):
     sync_clock: bool = False
+    pellet_load: bool = False
 
 
 @dataclass
@@ -460,6 +461,16 @@ BINARY_SENSORS = (
 )
 
 SENSORS = (
+    # The enable register follows the stove state (only enabled while it is off)
+    AguaIOTSensorEntityDescription(
+        key="load_pellet_get",
+        name="Pellet Load Remaining",
+        icon="mdi:timer-sand",
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        device_class=SensorDeviceClass.DURATION,
+        force_enabled=True,
+        raw_value=True,
+    ),
     AguaIOTSensorEntityDescription(
         key="status_get",
         name="Status",
@@ -823,12 +834,48 @@ BUTTONS = (
         icon="mdi:alarm-light-off-outline",
     ),
     AguaIOTButtonEntityDescription(
+        key="load_pellet_set",
+        name="Load Pellets",
+        icon="mdi:tray-arrow-down",
+        pellet_load=True,
+    ),
+    AguaIOTButtonEntityDescription(
         key="sync_clock",
         name="Sync Clock",
         icon="mdi:clock-check-outline",
         sync_clock=True,
         entity_category=EntityCategory.CONFIG,
     ),
+)
+
+# Seconds the "Load Pellets" button runs the auger. Only kept in Home Assistant,
+# the button writes it to load_pellet_set.
+PELLET_LOAD_DEFAULT_DURATION = 60
+# The remote control loads for 200 seconds, while the register map of the cloud
+# limits load_pellet_set to 100.
+PELLET_LOAD_MAX_DURATION = 200
+# Written together with load_pellet_set, like the remote control does
+PELLET_LOAD_MODE_REGISTERS = {"stpr_set", "toutp_set"}
+# Seconds between the start of the load and the write of stpr_set
+PELLET_LOAD_MODE_DELAY = 3
+# Seconds after the end of the load before stpr_set is checked
+PELLET_LOAD_STOP_MARGIN = 3
+PELLET_LOAD_CHECK_ATTEMPTS = 5
+PELLET_LOAD_CHECK_INTERVAL = 2
+PELLET_LOAD_STOP = AguaIOTButtonEntityDescription(
+    key="load_pellet_stop",
+    name="Stop Loading Pellets",
+    icon="mdi:stop-circle-outline",
+)
+PELLET_LOAD_DURATION = AguaIOTNumberEntityDescription(
+    key="load_pellet_duration",
+    name="Pellet Load Duration",
+    icon="mdi:timer-cog-outline",
+    native_step=1,
+    native_min_value=1,
+    native_unit_of_measurement=UnitOfTime.SECONDS,
+    device_class=NumberDeviceClass.DURATION,
+    entity_category=EntityCategory.CONFIG,
 )
 
 NUMBERS = (

@@ -44,6 +44,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     # Services
     async def async_close_connection(event: Event) -> None:
         """Close AguaIOT connection on HA Stop."""
+        await coordinator.async_close_pellet_loads()
         if hasattr(coordinator.agua, "close"):
             await coordinator.agua.close()
 
@@ -60,6 +61,8 @@ async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> 
     )
     if unload_ok:
         coordinator: AguaIOTDataUpdateCoordinator = config_entry.runtime_data
+        # Needs the connection, so before closing it
+        await coordinator.async_close_pellet_loads()
         if hasattr(coordinator.agua, "close"):
             await coordinator.agua.close()
     return unload_ok

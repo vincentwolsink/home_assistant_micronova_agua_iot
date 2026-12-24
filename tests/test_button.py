@@ -1,4 +1,4 @@
-"""Test the alarm reset and clock sync buttons."""
+"""Test the alarm reset, pellet load and clock sync buttons."""
 
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
@@ -9,6 +9,7 @@ from tests.helpers import (
     build_device_from_fixture,
     build_device_without_values,
     load_component_module,
+    make_pellet_register_map,
 )
 
 pytest.importorskip(
@@ -70,7 +71,7 @@ def make_clock_button(device):
     coordinator = MagicMock()
     coordinator.last_update_success = True
     coordinator.async_request_refresh = AsyncMock()
-    return button.AguaIOTClockSyncButton(coordinator, device, const.BUTTONS[1])
+    return button.AguaIOTClockSyncButton(coordinator, device, const.BUTTONS[2])
 
 
 class TestAlarmResetButton:
@@ -104,6 +105,44 @@ class TestAlarmResetButton:
 
         device.set_register_value.assert_awaited_once_with("allarm_reset_set", 0)
         entity.coordinator.async_request_refresh.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_pellet_load_buttons(aguaiot_mock):
+    device = build_device_from_fixture(
+        aguaiot_mock, "test", make_pellet_register_map(0)
+    )
+    coordinator = MagicMock(pellet_loads={}, pellet_load_duration={})
+    coordinator.last_update_success = True
+    coordinator.async_request_refresh = AsyncMock()
+    coordinator.agua.devices = [device]
+    add_entities = MagicMock()
+
+    await button.async_setup_entry(
+        MagicMock(), MagicMock(runtime_data=coordinator), add_entities
+    )
+
+    load, stop = add_entities.call_args.args[0]
+    assert type(load) is button.AguaIOTPelletLoadButton
+    assert type(stop) is button.AguaIOTPelletStopButton
+    assert load.unique_id != stop.unique_id
+    assert load.available is stop.available is True
+
+    pellet_load = coordinator.pellet_loads[device.id_device]
+    pellet_load.async_start = AsyncMock()
+    pellet_load.async_stop = AsyncMock()
+
+    await load.async_press()
+    pellet_load.async_start.assert_awaited_once_with(const.PELLET_LOAD_DEFAULT_DURATION)
+    pellet_load.async_stop.assert_not_awaited()
+
+    coordinator.pellet_load_duration[device.id_device] = 30
+    await load.async_press()
+    pellet_load.async_start.assert_awaited_with(30)
+
+    await stop.async_press()
+    pellet_load.async_stop.assert_awaited_once_with()
+    assert coordinator.async_request_refresh.await_count == 3
 
 
 class TestClockSyncButton:

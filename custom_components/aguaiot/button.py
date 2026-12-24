@@ -1,5 +1,3 @@
-import logging
-
 from homeassistant.components.button import ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo
@@ -9,10 +7,15 @@ from homeassistant.helpers.update_coordinator import (
 from homeassistant.util import dt
 
 from .aguaiot import AguaIOTError
-from .const import BUTTONS, CLOCK_REGISTERS, DOMAIN
+from .const import (
+    BUTTONS,
+    CLOCK_REGISTERS,
+    DOMAIN,
+    PELLET_LOAD_DEFAULT_DURATION,
+    PELLET_LOAD_STOP,
+)
+from .pellet_load import PelletLoad
 from .registers import bind_descriptions
-
-_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
@@ -30,7 +33,17 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         # availability instead of creation.
         register_buttons = [button for button in BUTTONS if not button.sync_clock]
         for button in bind_descriptions(device, register_buttons, check_enabled=False):
-            buttons.append(AguaIOTHeatingButton(coordinator, device, button))
+            if button.pellet_load:
+                load = PelletLoad(coordinator, device, button.key)
+                coordinator.pellet_loads[device.id_device] = load
+                buttons.append(
+                    AguaIOTPelletLoadButton(coordinator, device, button, load)
+                )
+                buttons.append(
+                    AguaIOTPelletStopButton(coordinator, device, PELLET_LOAD_STOP, load)
+                )
+            else:
+                buttons.append(AguaIOTHeatingButton(coordinator, device, button))
 
     async_add_entities(buttons, True)
 
@@ -90,6 +103,38 @@ class AguaIOTHeatingButton(AguaIOTButton):
             raise HomeAssistantError(
                 f"Failed to press '{self._device.name} {self.entity_description.name}': {err}"
             ) from err
+
+
+class AguaIOTPelletLoadButton(AguaIOTButton):
+    """Button that runs the auger for a while to load pellets."""
+
+    def __init__(self, coordinator, device, description, load):
+        """Initialize the button."""
+        super().__init__(coordinator, device, description)
+        self._load = load
+
+    @property
+    def available(self):
+        """Only available when the stove can load pellets."""
+        return super().available and self._load.available
+
+    async def async_press(self):
+        """Start loading pellets."""
+        await self._load.async_start(
+            self.coordinator.pellet_load_duration.get(
+                self._device.id_device, PELLET_LOAD_DEFAULT_DURATION
+            )
+        )
+        await self.coordinator.async_request_refresh()
+
+
+class AguaIOTPelletStopButton(AguaIOTPelletLoadButton):
+    """Button that ends a pellet load before its countdown does."""
+
+    async def async_press(self):
+        """Stop loading pellets."""
+        await self._load.async_stop()
+        await self.coordinator.async_request_refresh()
 
 
 class AguaIOTClockSyncButton(AguaIOTButton):
