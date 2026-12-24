@@ -60,6 +60,12 @@ Or folow these steps:
 1. Install the plugin via Marketplace: Micronova Agua IOT
 2. Add the integration through the home assistant configuration flow
 
+## Loading pellets
+
+Stoves with the `load_pellet_set` register (for example Jolly Mec) get a **Load Pellets** button, which runs the auger to refill it after the hopper ran empty. **Stop Loading Pellets** ends the load early. Both are only available while the stove is off. **Pellet Load Duration** sets the length of the load in seconds and **Pellet Load Remaining** shows the countdown.
+
+The pellets fall into the brazier. Always empty it before starting the stove, and do not press the button from an automation.
+
 ## EEPROM protection
 
 Some stove settings are stored in EEPROM memory, which has a limited number of write cycles. Repeatedly writing those settings can eventually wear out the controller's memory. To reduce that risk, the integration limits how many EEPROM write commands it sends to each stove per day. This applies to cloud, Bluetooth, and local MQTT alike.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import timedelta
 
@@ -125,6 +126,9 @@ class AguaIOTDataUpdateCoordinator(DataUpdateCoordinator):
 
         self._cloud_cache_saved = False
         self.eeprom_writes_per_day: dict[str, int | None] = {}
+        self.pellet_load_duration: dict[str, int] = {}
+        # Keeps the writes of the load and stop buttons apart
+        self.pellet_load_lock = asyncio.Lock()
         mqtt_settings = config_entry.options.get(CONF_MQTT_SETTINGS, {})
 
         if (fixture_client := create_fixture_client(**client_kwargs)) is not None:

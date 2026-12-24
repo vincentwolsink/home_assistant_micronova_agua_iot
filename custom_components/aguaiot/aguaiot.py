@@ -586,7 +586,12 @@ class Device:
         }
 
     def __prepare_value_for_writing(
-        self, item, value, limit_value_raw=False, allow_described: bool = False
+        self,
+        item,
+        value,
+        limit_value_raw=False,
+        allow_described: bool = False,
+        set_max=None,
     ):
         """Return the raw value to write for a register value.
 
@@ -595,7 +600,8 @@ class Device:
         value, such as 0 for off, that their limits exclude.
         """
         set_min = self.__register_map_dict[item]["set_min"]
-        set_max = self.__register_map_dict[item]["set_max"]
+        if set_max is None:
+            set_max = self.__register_map_dict[item]["set_max"]
 
         if (
             not limit_value_raw
@@ -806,10 +812,14 @@ class Device:
                 f"Error while trying to set: key={key} value={value} ({err})"
             ) from err
 
-    async def set_register_values(self, items, limit_value_raw=False):
+    async def set_register_values(self, items, limit_value_raw=False, max_values=None):
+        """Write registers. max_values replaces the maximum of the register map."""
         for key in items:
             items[key] = self.__prepare_value_for_writing(
-                key, items[key], limit_value_raw=limit_value_raw
+                key,
+                items[key],
+                limit_value_raw=limit_value_raw,
+                set_max=(max_values or {}).get(key),
             )
 
         try:
