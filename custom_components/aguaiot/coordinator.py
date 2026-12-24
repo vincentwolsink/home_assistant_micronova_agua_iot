@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import timedelta
 
@@ -48,6 +47,7 @@ from .eeprom import eeprom_daily_writes_for_device
 from .fixture import create_fixture_client
 from .local_ble import DEFAULT_CHAR_UUID, DEFAULT_SERVICE_UUID, LocalBleAguaIOT
 from .local_mqtt import LocalMqttAguaIOT
+from .pellet_load import PelletLoad
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,8 +127,7 @@ class AguaIOTDataUpdateCoordinator(DataUpdateCoordinator):
         self._cloud_cache_saved = False
         self.eeprom_writes_per_day: dict[str, int | None] = {}
         self.pellet_load_duration: dict[str, int] = {}
-        # Keeps the writes of the load and stop buttons apart
-        self.pellet_load_lock = asyncio.Lock()
+        self.pellet_loads: dict[str, PelletLoad] = {}
         mqtt_settings = config_entry.options.get(CONF_MQTT_SETTINGS, {})
 
         if (fixture_client := create_fixture_client(**client_kwargs)) is not None:
@@ -161,6 +160,11 @@ class AguaIOTDataUpdateCoordinator(DataUpdateCoordinator):
         return self.config_entry.options.get(
             CONF_CONNECTION_MODE, CONNECTION_MODE_CLOUD
         )
+
+    async def async_close_pellet_loads(self) -> None:
+        """Stop the pellet loads that would lose their check."""
+        for load in self.pellet_loads.values():
+            await load.async_close()
 
     async def _async_setup(self) -> None:
         """Connect to the AguaIOT platform"""

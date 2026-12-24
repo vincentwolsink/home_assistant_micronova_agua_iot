@@ -1,6 +1,5 @@
 """Test the alarm reset, pellet load and clock sync buttons."""
 
-import asyncio
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
@@ -10,6 +9,7 @@ from tests.helpers import (
     build_device_from_fixture,
     build_device_without_values,
     load_component_module,
+    make_pellet_register_map,
 )
 
 pytest.importorskip(
@@ -107,196 +107,42 @@ class TestAlarmResetButton:
         entity.coordinator.async_request_refresh.assert_awaited_once()
 
 
-def make_pellet_register_map(status):
-    """Return a register map with the pellet load group of a Jolly Mec Botero 2."""
-    status_register = make_register_map(status)["status_get"]
-    register = {**status_register, "offset": 40, "set_max": 100, "is_hex": False}
-    register.update({"value_raw": "0", "value": 0})
-    return {
-        "status_get": status_register,
-        "load_pellet_enable": {
-            **status_register,
-            "reg_key": "load_pellet_enable",
-            "reg_type": "ENABLE",
-            "enable_val": [{"value": 0}],
-        },
-        "load_pellet_get": {**register, "reg_key": "load_pellet_get"},
-        "load_pellet_set": {**register, "reg_key": "load_pellet_set"},
-        "stpr_set": {**register, "reg_key": "stpr_set", "offset": 24, "set_max": 237},
-        "toutp_set": {
-            **register,
-            "reg_key": "toutp_set",
-            "offset": 46,
-            "set_max": 255,
-        },
-    }
-
-
-def make_pellet_button(aguaiot_mock, status, durations=None):
+@pytest.mark.asyncio
+async def test_pellet_load_buttons(aguaiot_mock):
     device = build_device_from_fixture(
-        aguaiot_mock, "test", make_pellet_register_map(status)
+        aguaiot_mock, "test", make_pellet_register_map(0)
     )
-    device.update = AsyncMock()
-    device.set_register_values = AsyncMock()
-    device.set_register_value = AsyncMock()
-    coordinator = MagicMock()
+    coordinator = MagicMock(pellet_loads={}, pellet_load_duration={})
     coordinator.last_update_success = True
     coordinator.async_request_refresh = AsyncMock()
-    coordinator.pellet_load_lock = asyncio.Lock()
-    coordinator.pellet_load_duration = (
-        {} if durations is None else {device.id_device: durations}
+    coordinator.agua.devices = [device]
+    add_entities = MagicMock()
+
+    await button.async_setup_entry(
+        MagicMock(), MagicMock(runtime_data=coordinator), add_entities
     )
-    entity = button.AguaIOTPelletLoadButton(coordinator, device, const.BUTTONS[1])
-    entity.hass = MagicMock()
-    # Do not run the background task
-    coordinator.config_entry.async_create_background_task = MagicMock(
-        side_effect=lambda hass, coro, name: coro.close()
-    )
-    return entity
 
+    load, stop = add_entities.call_args.args[0]
+    assert type(load) is button.AguaIOTPelletLoadButton
+    assert type(stop) is button.AguaIOTPelletStopButton
+    assert load.unique_id != stop.unique_id
+    assert load.available is stop.available is True
 
-@pytest.fixture
-def no_sleep(monkeypatch):
-    sleep = AsyncMock()
-    monkeypatch.setattr(button.asyncio, "sleep", sleep)
-    return sleep
+    pellet_load = coordinator.pellet_loads[device.id_device]
+    pellet_load.async_start = AsyncMock()
+    pellet_load.async_stop = AsyncMock()
 
+    await load.async_press()
+    pellet_load.async_start.assert_awaited_once_with(const.PELLET_LOAD_DEFAULT_DURATION)
+    pellet_load.async_stop.assert_not_awaited()
 
-class TestPelletLoadButton:
-    @pytest.mark.parametrize(
-        ("status", "available"), [(0, True), (1, False), (6, False), (12, False)]
-    )
-    def test_only_available_while_off(self, aguaiot_mock, status, available):
-        assert make_pellet_button(aguaiot_mock, status).available is available
+    coordinator.pellet_load_duration[device.id_device] = 30
+    await load.async_press()
+    pellet_load.async_start.assert_awaited_with(30)
 
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize(
-        ("duration", "written"),
-        [(None, const.PELLET_LOAD_DEFAULT_DURATION), (30, 30), (200, 200), (250, 200)],
-    )
-    async def test_press_writes_duration(
-        self, aguaiot_mock, no_sleep, duration, written
-    ):
-        entity = make_pellet_button(aguaiot_mock, 0, duration)
-
-        await entity.async_press()
-
-        entity._device.update.assert_awaited_once()
-        entity._device.set_register_values.assert_awaited_once_with(
-            {"toutp_set": written, "load_pellet_set": written},
-            max_values={"load_pellet_set": 200},
-        )
-        entity._device.set_register_value.assert_awaited_once_with("stpr_set", 237)
-        entity.coordinator.async_request_refresh.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    async def test_press_refused_when_stove_was_started(self, aguaiot_mock):
-        entity = make_pellet_button(aguaiot_mock, 0)
-        entity._device.update.side_effect = lambda: setattr(
-            entity._device, "get_register_enabled", lambda key: False
-        )
-
-        with pytest.raises(button.HomeAssistantError, match="while it is off"):
-            await entity.async_press()
-
-        entity._device.set_register_values.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_values_reach_the_stove(self, aguaiot_mock, no_sleep):
-        entity = make_pellet_button(aguaiot_mock, 0, 200)
-        del entity._device.set_register_values
-        del entity._device.set_register_value
-        aguaiot_mock._request_writing = AsyncMock()
-
-        await entity.async_press()
-
-        assert [c.args[1] for c in aguaiot_mock._request_writing.await_args_list] == [
-            {"toutp_set": 200, "load_pellet_set": 200},
-            {"stpr_set": 237},
-        ]
-
-    @pytest.mark.asyncio
-    async def test_auger_is_stopped_when_the_stove_does_not(
-        self, aguaiot_mock, no_sleep
-    ):
-        entity = make_pellet_button(aguaiot_mock, 0)
-        values = iter([237, 0])
-        entity._device.get_register_value = lambda key: next(values)
-        entity._device.get_register_enabled = lambda key: True
-
-        await entity._async_stop_auger(33)
-
-        entity._device.set_register_value.assert_awaited_once_with("stpr_set", 0)
-
-    @pytest.mark.asyncio
-    async def test_stop_leaves_a_started_stove_alone(self, aguaiot_mock, no_sleep):
-        entity = make_pellet_button(aguaiot_mock, 1)
-
-        await entity._async_stop_auger(33)
-
-        entity._device.set_register_value.assert_not_awaited()
-
-
-class TestPelletStopButton:
-    def make(self, aguaiot_mock, status):
-        load = make_pellet_button(aguaiot_mock, status)
-        return button.AguaIOTPelletStopButton(
-            load.coordinator, load._device, const.PELLET_LOAD_STOP, "load_pellet_set"
-        )
-
-    @pytest.mark.asyncio
-    async def test_press_clears_the_load(self, aguaiot_mock):
-        entity = self.make(aguaiot_mock, 0)
-
-        assert entity.available is True
-        await entity.async_press()
-
-        entity._device.set_register_values.assert_awaited_once_with(
-            {"stpr_set": 0, "toutp_set": 0, "load_pellet_set": 0}
-        )
-
-    @pytest.mark.asyncio
-    async def test_press_refused_while_the_stove_is_on(self, aguaiot_mock):
-        entity = self.make(aguaiot_mock, 1)
-
-        assert entity.available is False
-        with pytest.raises(button.HomeAssistantError, match="is not off"):
-            await entity.async_press()
-
-        entity._device.set_register_values.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_waits_for_a_starting_load(self, aguaiot_mock):
-        """The write of stpr_set must not follow the stop."""
-        entity = self.make(aguaiot_mock, 0)
-
-        async with entity.coordinator.pellet_load_lock:
-            press = asyncio.create_task(entity.async_press())
-            await asyncio.sleep(0)
-            entity._device.set_register_values.assert_not_awaited()
-        await press
-
-        entity._device.set_register_values.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    async def test_added_with_the_load_button(self, aguaiot_mock):
-        device = build_device_from_fixture(
-            aguaiot_mock, "test", make_pellet_register_map(0)
-        )
-        coordinator = MagicMock()
-        coordinator.agua.devices = [device]
-        add_entities = MagicMock()
-
-        await button.async_setup_entry(
-            MagicMock(), MagicMock(runtime_data=coordinator), add_entities
-        )
-
-        entities = add_entities.call_args.args[0]
-        assert [type(entity) for entity in entities] == [
-            button.AguaIOTPelletLoadButton,
-            button.AguaIOTPelletStopButton,
-        ]
-        assert len({entity.unique_id for entity in entities}) == 2
+    await stop.async_press()
+    pellet_load.async_stop.assert_awaited_once_with()
+    assert coordinator.async_request_refresh.await_count == 3
 
 
 class TestClockSyncButton:

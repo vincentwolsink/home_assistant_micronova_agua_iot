@@ -860,6 +860,8 @@ PELLET_LOAD_MODE_REGISTERS = {"stpr_set", "toutp_set"}
 PELLET_LOAD_MODE_DELAY = 3
 # Seconds after the end of the load before stpr_set is checked
 PELLET_LOAD_STOP_MARGIN = 3
+PELLET_LOAD_CHECK_ATTEMPTS = 5
+PELLET_LOAD_CHECK_INTERVAL = 2
 PELLET_LOAD_STOP = AguaIOTButtonEntityDescription(
     key="load_pellet_stop",
     name="Stop Loading Pellets",

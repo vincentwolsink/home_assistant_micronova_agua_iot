@@ -30,3 +30,19 @@ async def test_failed_setup_closes_transport(monkeypatch, stage):
         await component.async_setup_entry(hass, entry)
     coordinator.agua.close.assert_awaited_once()
     entry.async_on_unload.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("unloaded", [True, False])
+async def test_unload_stops_pellet_loads_before_closing(unloaded):
+    hass, entry, calls = MagicMock(), MagicMock(), []
+    hass.config_entries.async_unload_platforms = AsyncMock(return_value=unloaded)
+    coordinator = entry.runtime_data
+    coordinator.async_close_pellet_loads = AsyncMock(
+        side_effect=lambda: calls.append("stop")
+    )
+    coordinator.agua.close = AsyncMock(side_effect=lambda: calls.append("close"))
+
+    assert await component.async_unload_entry(hass, entry) is unloaded
+
+    assert calls == (["stop", "close"] if unloaded else [])

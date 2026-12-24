@@ -126,3 +126,35 @@ def build_device_without_values(aguaiot_instance, fixture_name, register_map):
         device_info={},
         register_map=register_map,
     )
+
+
+def make_pellet_register_map(status):
+    """Return a register map with the pellet load group of a Jolly Mec Botero 2."""
+    status_register = {
+        "reg_key": "status_get",
+        "reg_type": "GET",
+        "offset": 33,
+        "mask": 255,
+        "formula": "#",
+        "formula_inverse": "#",
+        "is_hex": False,
+        "set_min": 0,
+        "set_max": 13,
+        "value_raw": str(status),
+        "value": status,
+    }
+    register = {**status_register, "offset": 40, "set_max": 100}
+    register.update({"value_raw": "0", "value": 0})
+    return {
+        "status_get": status_register,
+        "load_pellet_enable": {
+            **status_register,
+            "reg_key": "load_pellet_enable",
+            "reg_type": "ENABLE",
+            "enable_val": [{"value": 0}],
+        },
+        "load_pellet_get": {**register, "reg_key": "load_pellet_get"},
+        "load_pellet_set": {**register, "reg_key": "load_pellet_set"},
+        "stpr_set": {**register, "reg_key": "stpr_set", "offset": 24, "set_max": 237},
+        "toutp_set": {**register, "reg_key": "toutp_set", "offset": 46, "set_max": 255},
+    }
