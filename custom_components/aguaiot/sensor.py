@@ -1,19 +1,74 @@
 import numbers
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
+    SensorEntityDescription,
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-)
+from homeassistant.exceptions import ConfigEntryAuthFailed
 
-from .const import DOMAIN, SENSORS
+from .const import (
+    CONNECTION_MODE_BLUETOOTH,
+    CONNECTION_MODE_CLOUD,
+    CONNECTION_MODE_FIXTURE,
+    CONNECTION_MODE_LOCAL_MQTT,
+    SENSORS,
+)
+from .entity import AguaIOTDeviceEntity, AguaIOTRegisterEntity
 from .entity_binding import setup_bound_entities
 from .registers import DescriptionBinder
+
+
+@dataclass(frozen=True, kw_only=True)
+class DiagnosticDescription(SensorEntityDescription):
+    """Describe a diagnostic value derived from runtime state."""
+
+    value_fn: Callable
+
+
+def _last_update_error(coordinator, device):
+    """Report a shared account failure on each device under the account."""
+    if not coordinator.last_update_success and isinstance(
+        getattr(coordinator, "last_exception", None), ConfigEntryAuthFailed
+    ):
+        return "authentication"
+    return device.last_update_error
+
+
+DIAGNOSTIC_SENSORS = (
+    DiagnosticDescription(
+        key="last_successful_update",
+        name="Last successful update",
+        translation_key="last_successful_update",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda _coordinator, device: device.last_successful_update,
+    ),
+    DiagnosticDescription(
+        key="connection_mode",
+        name="Connection mode",
+        translation_key="connection_mode",
+        device_class=SensorDeviceClass.ENUM,
+        options=[
+            CONNECTION_MODE_CLOUD,
+            CONNECTION_MODE_BLUETOOTH,
+            CONNECTION_MODE_LOCAL_MQTT,
+            CONNECTION_MODE_FIXTURE,
+        ],
+        value_fn=lambda coordinator, _device: coordinator.connection_mode,
+    ),
+    DiagnosticDescription(
+        key="last_update_error",
+        name="Last update error",
+        translation_key="last_update_error",
+        device_class=SensorDeviceClass.ENUM,
+        options=["none", "authentication", "connection", "update"],
+        value_fn=_last_update_error,
+    ),
+)
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
@@ -41,42 +96,18 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             )
         )
         sensors.append(AguaIOTEepromWritesSensor(coordinator, device))
+        sensors.extend(
+            AguaIOTDiagnosticSensor(coordinator, device, description)
+            for description in DIAGNOSTIC_SENSORS
+        )
 
     setup_bound_entities(
         config_entry, coordinator, async_add_entities, binders, entities=sensors
     )
 
 
-class AguaIOTHeatingSensor(CoordinatorEntity, SensorEntity):
+class AguaIOTHeatingSensor(AguaIOTRegisterEntity, SensorEntity):
     """Sensor entity"""
-
-    _attr_has_entity_name = True
-
-    def __init__(self, coordinator, device, description):
-        """Initialize the thermostat."""
-        super().__init__(coordinator)
-        self._device = device
-        self.entity_description = description
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return f"{self._device.id_device}_{self.entity_description.key}"
-
-    @property
-    def name(self):
-        """Return the name of the device, if any."""
-        return self.entity_description.name
-
-    @property
-    def device_info(self):
-        """Return the device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device.id_device)},
-            name=self._device.name,
-            manufacturer="Micronova",
-            model=self._device.name_product,
-        )
 
     @property
     def native_value(self):
@@ -125,18 +156,13 @@ class AguaIOTHeatingSensor(CoordinatorEntity, SensorEntity):
             return options
 
 
-class AguaIOTEepromWritesSensor(CoordinatorEntity, SensorEntity):
+class AguaIOTEepromWritesSensor(AguaIOTDeviceEntity, SensorEntity):
     """Diagnostic sensor for EEPROM writes on the current local day."""
 
-    _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:memory"
     _attr_native_unit_of_measurement = "writes"
     _attr_state_class = SensorStateClass.MEASUREMENT
-
-    def __init__(self, coordinator, device):
-        super().__init__(coordinator)
-        self._device = device
 
     @property
     def unique_id(self):
@@ -147,14 +173,27 @@ class AguaIOTEepromWritesSensor(CoordinatorEntity, SensorEntity):
         return "EEPROM Writes (today)"
 
     @property
-    def device_info(self):
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device.id_device)},
-            name=self._device.name,
-            manufacturer="Micronova",
-            model=self._device.name_product,
-        )
+    def native_value(self):
+        return self.coordinator.eeprom_writes_per_day.get(str(self._device.id_device))
+
+
+class AguaIOTDiagnosticSensor(AguaIOTDeviceEntity, SensorEntity):
+    """Show retained diagnostics even when the stove cannot be polled."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator, device, description: DiagnosticDescription):
+        super().__init__(coordinator, device)
+        self.entity_description = description
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def unique_id(self):
+        return f"{self._device.id_device}_{self.entity_description.key}"
 
     @property
     def native_value(self):
-        return self.coordinator.eeprom_writes_per_day.get(str(self._device.id_device))
+        return self.entity_description.value_fn(self.coordinator, self._device)

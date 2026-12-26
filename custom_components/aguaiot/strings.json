@@ -5,12 +5,16 @@
       "user": {
         "description": "Please supply your account credentials for the stove vendor app",
         "data": {
-          "api_url": "[%key:common::config_flow::data::api_url%]",
-          "login_api_url": "[%key:common::config_flow::data::login_api_url%]",
-          "customer_code": "[%key:common::config_flow::data::customer_code%]",
-          "brand_id": "[%key:common::config_flow::data::brand_id%]",
           "email": "[%key:common::config_flow::data::email%]",
-          "password": "[%key:common::config_flow::data::password%]"
+          "password": "[%key:common::config_flow::data::password%]",
+          "endpoint": "App name/brand"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Enter the new password for {name}.",
+        "data": {
+          "password": "Password"
         }
       }
     },
@@ -59,7 +63,9 @@
           "hostname": "MQTT host",
           "port": "Port",
           "username": "Username",
-          "password": "Password"
+          "password": "Password",
+          "tls": "Use TLS",
+          "ca_cert": "CA certificate path (optional)"
         }
       }
     },
@@ -69,7 +75,9 @@
       "unauthorized": "Failed to login, please check credentials.",
       "unknown_error": "Unknown error, please double check configuration.",
       "mqtt_unavailable": "Configure Home Assistant MQTT or enter an MQTT endpoint.",
-      "invalid_mac": "The cloud did not provide a Wi-Fi MAC address for a stove. Connect through the cloud once to refresh its metadata."
+      "invalid_mac": "The cloud did not provide a Wi-Fi MAC address for a stove. Connect through the cloud once to refresh its metadata.",
+      "mqtt_invalid_ca": "The MQTT CA certificate could not be loaded.",
+      "mqtt_endpoint_connection_error": "Could not connect to the configured MQTT broker."
     }
   },
   "selector": {
@@ -78,6 +86,31 @@
         "connection_cloud": "Cloud (Micronova API)",
         "connection_bluetooth": "Bluetooth (auto-detect)",
         "connection_local_mqtt": "Local MQTT (advanced)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_successful_update": {
+        "name": "Last successful update"
+      },
+      "connection_mode": {
+        "name": "Connection mode",
+        "state": {
+          "connection_cloud": "Cloud",
+          "connection_bluetooth": "Bluetooth",
+          "connection_local_mqtt": "Local MQTT",
+          "connection_fixture": "Fixture"
+        }
+      },
+      "last_update_error": {
+        "name": "Last update error",
+        "state": {
+          "none": "None",
+          "authentication": "Authentication",
+          "connection": "Connection",
+          "update": "Update"
+        }
       }
     }
   }

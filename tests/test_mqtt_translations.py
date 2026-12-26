@@ -28,6 +28,12 @@ def test_translation_keys_and_placeholders(language):
         options = data["options"]
         return {
             "mqtt_settings": options["step"]["mqtt_settings"],
+            "mqtt_tls_errors": {
+                key: options["error"][key]
+                for key in ("mqtt_invalid_ca", "mqtt_endpoint_connection_error")
+            },
+            "reauth": data["config"]["step"]["reauth_confirm"],
+            "diagnostics": data["entity"]["sensor"],
             "limits": {
                 key: options["step"]["user"]["data"][key]
                 for key in ("max_eeprom_writes_per_day",)

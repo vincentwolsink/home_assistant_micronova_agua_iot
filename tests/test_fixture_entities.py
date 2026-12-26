@@ -68,7 +68,12 @@ async def fixture_entities(aguaiot_mock, name, register_map, monkeypatch):
         for entity in created:
             entity_id = f"{platform}.{entity.unique_id}"
             assert entity_id not in entities, f"Duplicate entity {entity_id}"
-            entities[entity_id] = entity.name
+            # These entities have no HA platform to provide translations in this test.
+            entities[entity_id] = (
+                entity.entity_description.name
+                if entity.translation_key
+                else entity.name
+            )
     return dict(sorted(entities.items()))
 
 

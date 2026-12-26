@@ -13,9 +13,16 @@
         "data": {
           "email": "Email adres",
           "password": "Wachtwoord",
-          "endpoint": "App naam/merk"
+          "endpoint": "Appnaam of merk"
         },
         "description": "Vul Agua IOT gegevens in"
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw aanmelden",
+        "description": "Voer het nieuwe wachtwoord voor {name} in.",
+        "data": {
+          "password": "Wachtwoord"
+        }
       }
     }
   },
@@ -56,7 +63,9 @@
           "hostname": "MQTT-host",
           "port": "Poort",
           "username": "Gebruikersnaam",
-          "password": "Wachtwoord"
+          "password": "Wachtwoord",
+          "tls": "TLS gebruiken",
+          "ca_cert": "Pad naar CA-certificaat (optioneel)"
         }
       }
     },
@@ -66,7 +75,9 @@
       "unauthorized": "Inloggen mislukt, valideer de gebruikersdata.",
       "unknown_error": "Onbekende fout, valideer de configuratie.",
       "mqtt_unavailable": "Configureer Home Assistant MQTT of voer een MQTT-server in.",
-      "invalid_mac": "De cloud heeft voor een kachel geen wifi-MAC-adres geleverd. Maak eenmaal verbinding met de cloud om de gegevens bij te werken."
+      "invalid_mac": "De cloud heeft voor een kachel geen wifi-MAC-adres geleverd. Maak eenmaal verbinding met de cloud om de gegevens bij te werken.",
+      "mqtt_invalid_ca": "Het MQTT CA-certificaat kon niet worden geladen.",
+      "mqtt_endpoint_connection_error": "Kan geen verbinding maken met de ingestelde MQTT-broker."
     }
   },
   "selector": {
@@ -75,6 +86,31 @@
         "connection_cloud": "Cloud (Micronova API)",
         "connection_bluetooth": "Bluetooth (auto-detect)",
         "connection_local_mqtt": "Lokale MQTT (geavanceerd)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_successful_update": {
+        "name": "Laatste geslaagde update"
+      },
+      "connection_mode": {
+        "name": "Verbindingsmodus",
+        "state": {
+          "connection_cloud": "Cloud",
+          "connection_bluetooth": "Bluetooth",
+          "connection_local_mqtt": "Lokale MQTT",
+          "connection_fixture": "Testgegevens"
+        }
+      },
+      "last_update_error": {
+        "name": "Laatste updatefout",
+        "state": {
+          "none": "Geen",
+          "authentication": "Aanmelding",
+          "connection": "Verbinding",
+          "update": "Update"
+        }
       }
     }
   }

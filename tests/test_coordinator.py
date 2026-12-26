@@ -34,9 +34,10 @@ coordinator_module = load_component_module(
 )
 const = load_component_module("const")
 LocalMqttAguaIOT = load_component_module("local_mqtt").LocalMqttAguaIOT
+client_module = load_component_module("client")
 
 AguaIOTDataUpdateCoordinator = coordinator_module.AguaIOTDataUpdateCoordinator
-AguaIOTUpdateError = coordinator_module.AguaIOTUpdateError
+AguaIOTUpdateError = load_component_module("aguaiot").AguaIOTUpdateError
 
 
 def make_config_entry(connection_mode=None):
@@ -286,10 +287,113 @@ def test_configured_eeprom_limits_reach_every_transport(monkeypatch, mode):
     entry = make_config_entry(mode)
     entry.options.update(max_eeprom_writes_per_day=250)
     ble = MagicMock()
-    monkeypatch.setattr(coordinator_module, "LocalBleAguaIOT", ble)
+    monkeypatch.setattr(client_module, "LocalBleAguaIOT", ble)
     coordinator = AguaIOTDataUpdateCoordinator(hass=MagicMock(), config_entry=entry)
     expected = {"max_eeprom_writes_per_day": 250}
     if mode == const.CONNECTION_MODE_BLUETOOTH:
         assert ble.call_args.kwargs["eeprom_limits"] == expected
     else:
         assert coordinator.agua.eeprom_limits == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["connect", "update"])
+async def test_cloud_auth_rejection_requests_reauthentication(stage):
+    from homeassistant.exceptions import ConfigEntryAuthFailed
+
+    coordinator = make_coordinator()
+    getattr(
+        coordinator.agua, stage
+    ).side_effect = coordinator_module.AguaIOTUnauthorized("Rejected credentials")
+
+    with pytest.raises(ConfigEntryAuthFailed):
+        await coordinator.async_config_entry_first_refresh()
+
+
+@pytest.mark.asyncio
+async def test_fixture_mode_preserves_existing_bootstrap(monkeypatch):
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "fixtures" / "nobis_water.json"
+    monkeypatch.setenv("AGUAIOT_FIXTURES", str(path))
+    entry = make_config_entry()
+    cache = [{"id_device": "real-stove", "register_map": {"original": {"offset": 1}}}]
+    entry.data[const.CONF_BLE_BOOTSTRAP_DEVICES] = cache
+    coordinator = AguaIOTDataUpdateCoordinator(hass=MagicMock(), config_entry=entry)
+    monkeypatch.setattr(coordinator, "_async_update_eeprom_usage", AsyncMock())
+
+    await coordinator.async_config_entry_first_refresh()
+
+    assert coordinator.connection_mode == "connection_fixture"
+    assert coordinator.agua.devices
+    assert entry.data[const.CONF_BLE_BOOTSTRAP_DEVICES] == cache
+    coordinator.hass.config_entries.async_update_entry.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_cloud_refresh_preserves_local_backup_only_for_same_stove():
+    coordinator = make_coordinator()
+    saved = {
+        "id_device": "stove",
+        "product_serial": "TEST-STOVE",
+        "mac": "02:00:00:00:00:01",
+        "device_info": {
+            "eeprom_backup": {"mac": "020000000001", "values": {"32768": 17}},
+            "reg_code": "old-test-code",
+        },
+    }
+    coordinator.config_entry.data[const.CONF_BLE_BOOTSTRAP_DEVICES] = [saved]
+    fresh = {
+        "id_device": "stove",
+        "product_serial": "TEST-STOVE",
+        "mac": "020000000001",
+        "device_info": {"reg_code": "fresh-test-code"},
+        "register_map": {"temp_air_get": {"offset": 1}},
+    }
+    replacement = {
+        **fresh,
+        "id_device": "replacement",
+        "device_info": {},
+    }
+    coordinator.agua.devices = [
+        MagicMock(export_cache=MagicMock(return_value=fresh)),
+        MagicMock(export_cache=MagicMock(return_value=replacement)),
+    ]
+
+    await coordinator._async_persist_ble_bootstrap_if_needed()
+
+    update = coordinator.hass.config_entries.async_update_entry
+    actual, other = update.call_args.kwargs["data"][const.CONF_BLE_BOOTSTRAP_DEVICES]
+    assert actual["device_info"]["reg_code"] == "fresh-test-code"
+    assert (
+        actual["device_info"]["eeprom_backup"] == saved["device_info"]["eeprom_backup"]
+    )
+    assert (
+        actual["device_info"]["eeprom_backup"]
+        is not saved["device_info"]["eeprom_backup"]
+    )
+    assert other["device_info"] == {}
+
+
+@pytest.mark.asyncio
+async def test_auth_failure_updates_listeners_after_connection_outage(monkeypatch):
+    from homeassistant.exceptions import ConfigEntryAuthFailed
+
+    coordinator = make_coordinator()
+    await coordinator.async_config_entry_first_refresh()
+    coordinator._failure_threshold = 1
+    coordinator.agua.update.side_effect = AguaIOTUpdateError("offline")
+    await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+
+    listener = MagicMock()
+    monkeypatch.setattr(coordinator, "async_update_listeners", listener)
+    coordinator.agua.update.side_effect = coordinator_module.AguaIOTUnauthorized(
+        "Rejected credentials"
+    )
+    await coordinator.async_refresh()
+    assert isinstance(coordinator.last_exception, ConfigEntryAuthFailed)
+    listener.assert_called_once_with()
+
+    await coordinator.async_refresh()
+    listener.assert_called_once_with()

@@ -23,5 +23,6 @@ AGUAIOT_FIXTURES=/path/to/fixtures/ravelli.json hass
 Any existing config entry is used for the integration settings, but the
 devices and register values come from the fixtures. Writes are simulated in
 memory: values change after the next refresh, but nothing is written to the
-fixture file or sent to a stove. Set `AGUAIOT_FIXTURES=0` (or unset it) to
+fixture file or sent to a stove. Fixture data is kept out of the config entry’s
+bootstrap cache for local connections. Set `AGUAIOT_FIXTURES=0` (or unset it) to
 return to live data.

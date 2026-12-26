@@ -2,25 +2,32 @@
 
 import asyncio
 
-from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant
-from homeassistant.helpers.typing import ConfigType
 
+from .account import account_unique_id
 from .const import DOMAIN, PLATFORMS
 from .coordinator import AguaIOTDataUpdateCoordinator
 
 
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the AguaIOT integration."""
-    if DOMAIN in config:
-        for entry_config in config[DOMAIN]:
-            hass.async_create_task(
-                hass.config_entries.flow.async_init(
-                    DOMAIN, context={"source": SOURCE_IMPORT}, data=entry_config
-                )
-            )
+async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
+    """Assign the account ID to existing entries without changing device IDs."""
+    if config_entry.version != 1:
+        return False
 
+    if config_entry.minor_version < 2:
+        unique_id = config_entry.unique_id
+        if unique_id is None:
+            candidate = account_unique_id(config_entry.data)
+            existing = hass.config_entries.async_entry_for_domain_unique_id(
+                DOMAIN, candidate
+            )
+            if existing is None:
+                unique_id = candidate
+        hass.config_entries.async_update_entry(
+            config_entry, unique_id=unique_id, minor_version=2
+        )
     return True
 
 

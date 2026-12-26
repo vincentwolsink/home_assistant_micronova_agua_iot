@@ -13,9 +13,16 @@
         "data": {
           "email": "Indirizzo email",
           "password": "Password",
-          "endpoint": "Nome app/marchio"
+          "endpoint": "Nome dell’app o marca"
         },
         "description": "Inserisci le credenziali dell'account dell'app del produttore della stufa"
+      },
+      "reauth_confirm": {
+        "title": "Accedi di nuovo",
+        "description": "Inserisci la nuova password per {name}.",
+        "data": {
+          "password": "Password"
+        }
       }
     }
   },
@@ -55,7 +62,9 @@
           "hostname": "Host MQTT",
           "port": "Porta",
           "username": "Nome utente",
-          "password": "Password"
+          "password": "Password",
+          "tls": "Usa TLS",
+          "ca_cert": "Percorso del certificato CA (facoltativo)"
         }
       }
     },
@@ -65,7 +74,9 @@
       "unauthorized": "Accesso non riuscito, controlla le credenziali.",
       "unknown_error": "Errore sconosciuto, controlla la configurazione.",
       "mqtt_unavailable": "Configura l'MQTT di Home Assistant o inserisci un endpoint MQTT.",
-      "invalid_mac": "Il cloud non ha fornito l'indirizzo MAC Wi-Fi di una stufa. Collegati una volta tramite il cloud per aggiornarne i metadati."
+      "invalid_mac": "Il cloud non ha fornito l'indirizzo MAC Wi-Fi di una stufa. Collegati una volta tramite il cloud per aggiornarne i metadati.",
+      "mqtt_invalid_ca": "Impossibile caricare il certificato CA MQTT.",
+      "mqtt_endpoint_connection_error": "Impossibile connettersi al broker MQTT configurato."
     }
   },
   "selector": {
@@ -74,6 +85,31 @@
         "connection_cloud": "Cloud (API Micronova)",
         "connection_bluetooth": "Bluetooth (rilevamento automatico)",
         "connection_local_mqtt": "MQTT locale (avanzato)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_successful_update": {
+        "name": "Ultimo aggiornamento riuscito"
+      },
+      "connection_mode": {
+        "name": "Modalità di connessione",
+        "state": {
+          "connection_cloud": "Cloud",
+          "connection_bluetooth": "Bluetooth",
+          "connection_local_mqtt": "MQTT locale",
+          "connection_fixture": "Dati di test"
+        }
+      },
+      "last_update_error": {
+        "name": "Ultimo errore di aggiornamento",
+        "state": {
+          "none": "Nessuno",
+          "authentication": "Autenticazione",
+          "connection": "Connessione",
+          "update": "Aggiornamento"
+        }
       }
     }
   }

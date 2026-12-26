@@ -1,18 +1,11 @@
-import logging
-
 from homeassistant.components.button import ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-)
 from homeassistant.util import dt
 
 from .aguaiot import AguaIOTError
-from .const import BUTTONS, CLOCK_REGISTERS, DOMAIN
+from .const import BUTTONS, CLOCK_REGISTERS
+from .entity import AguaIOTRegisterEntity
 from .registers import bind_descriptions
-
-_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
@@ -35,36 +28,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     async_add_entities(buttons, True)
 
 
-class AguaIOTButton(CoordinatorEntity, ButtonEntity):
+class AguaIOTButton(AguaIOTRegisterEntity, ButtonEntity):
     """Base button entity."""
-
-    _attr_has_entity_name = True
-
-    def __init__(self, coordinator, device, description):
-        """Initialize the button."""
-        super().__init__(coordinator)
-        self._device = device
-        self.entity_description = description
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return f"{self._device.id_device}_{self.entity_description.key}"
-
-    @property
-    def name(self):
-        """Return the name of the device, if any."""
-        return self.entity_description.name
-
-    @property
-    def device_info(self):
-        """Return the device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device.id_device)},
-            name=self._device.name,
-            manufacturer="Micronova",
-            model=self._device.name_product,
-        )
 
 
 class AguaIOTHeatingButton(AguaIOTButton):
