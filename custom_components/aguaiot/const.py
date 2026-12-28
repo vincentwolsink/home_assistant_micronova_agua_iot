@@ -277,6 +277,10 @@ ENDPOINTS = {
         CONF_CUSTOMER_CODE: "132678",
         CONF_API_URL: "https://nordicfire.agua-iot.com",
     },
+    "Pell+Control (Austroflamm)": {
+        CONF_CUSTOMER_CODE: "886313",
+        CONF_API_URL: "https://austroflamm.agua-iot.com",
+    },
     "Ravelli Wi-Fi": {
         CONF_CUSTOMER_CODE: "953712",
         CONF_API_URL: "https://ravelli.agua-iot.com",
