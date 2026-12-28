@@ -432,6 +432,14 @@ BINARY_SENSORS = (
         force_enabled=True,
     ),
     AguaIOTBinarySensorEntityDescription(
+        key="w_p_braciere_get",
+        name="Brazier Cleaning",
+        icon="mdi:broom",
+        icon_on="mdi:alert",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        force_enabled=True,
+    ),
+    AguaIOTBinarySensorEntityDescription(
         key="thermostat_contact_get",
         name="External Thermostat",
         icon="mdi:electric-switch",
