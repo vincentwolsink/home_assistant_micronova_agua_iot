@@ -37,6 +37,7 @@ Supports the following vendors (mobile apps):
 * Nina
 * Nobis-Fi
 * Nordic Fire 2.0
+* Pell+Control (Austroflamm)
 * Ravelli Wi-Fi
 * Stufe a pellet Italia
 * Thermoflux
