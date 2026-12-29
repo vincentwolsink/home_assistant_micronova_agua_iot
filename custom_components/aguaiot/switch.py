@@ -67,11 +67,25 @@ class AguaIOTHeatingSwitch(CoordinatorEntity, SwitchEntity):
         )
 
     @property
+    def available(self):
+        """Return if the stove accepts the setting in its current state."""
+        if not super().available:
+            return False
+        if not self.entity_description.force_enabled:
+            return True
+        key = self.entity_description.key
+        return self._device.get_register_value(
+            key
+        ) is not None and self._device.get_register_enabled(key)
+
+    @property
     def is_on(self):
         """Return the state of the switch, None while the value is unknown."""
         value = self._device.get_register_value(self.entity_description.key)
         if value is None:
             return None
+        if self.entity_description.on_value is not None:
+            return value == self.entity_description.on_value
         return bool(value)
 
     async def async_turn_off(self):

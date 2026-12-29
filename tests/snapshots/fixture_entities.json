@@ -281,7 +281,8 @@
     "sensor.nobis_hybrid_temp_probe_k_get": "Flame Temperature",
     "sensor.nobis_hybrid_vent_front2_get": "Real Vent Front",
     "switch.nobis_hybrid_fun_auto_set": "Auto Mode",
-    "switch.nobis_hybrid_fun_pwf_set": "Powerful Mode"
+    "switch.nobis_hybrid_fun_pwf_set": "Powerful Mode",
+    "switch.nobis_hybrid_prenota_off_set": "Stop After Wood"
   },
   "nobis_turbo": {
     "binary_sensor.nobis_turbo_popup_door_open_get": "Door Open",
@@ -335,7 +336,8 @@
     "sensor.nobis_vent_rear_vent_front2_get": "Real Vent Front",
     "sensor.nobis_vent_rear_vent_rear2_get": "Real Vent Rear",
     "switch.nobis_vent_rear_fun_auto_set": "Auto Mode",
-    "switch.nobis_vent_rear_fun_pwf_set": "Powerful Mode"
+    "switch.nobis_vent_rear_fun_pwf_set": "Powerful Mode",
+    "switch.nobis_vent_rear_prenota_off_set": "Stop After Wood"
   },
   "nobis_water": {
     "binary_sensor.nobis_water_popup_boiler_fault_get": "Boiler Fault",
