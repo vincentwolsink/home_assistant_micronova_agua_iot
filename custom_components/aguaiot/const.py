@@ -62,6 +62,12 @@ class AguaIOTButtonEntityDescription(ButtonEntityDescription):
 
 
 @dataclass
+class AguaIOTSwitchEntityDescription(SwitchEntityDescription):
+    force_enabled: bool = False
+    on_value: int | None = None
+
+
+@dataclass
 class AguaIOTCanalizationEntityDescription(ClimateEntityDescription):
     key_temp_set: str | None = None
     key_temp_get: str | None = None
@@ -789,48 +795,56 @@ SENSORS = (
 )
 
 SWITCHES = (
-    SwitchEntityDescription(
+    AguaIOTSwitchEntityDescription(
         key="natural_mode_manual_set",
         name="Natural Mode",
         icon="mdi:fan-off",
         device_class=SwitchDeviceClass.SWITCH,
     ),
-    SwitchEntityDescription(
+    AguaIOTSwitchEntityDescription(
         key="standby_set",
         name="Standby",
         icon="mdi:power-standby",
         device_class=SwitchDeviceClass.SWITCH,
     ),
-    SwitchEntityDescription(
+    AguaIOTSwitchEntityDescription(
         key="fun_auto_set",
         name="Auto Mode",
         icon="mdi:fan-auto",
         device_class=SwitchDeviceClass.SWITCH,
     ),
-    SwitchEntityDescription(
+    AguaIOTSwitchEntityDescription(
         key="fun_pwf_set",
         name="Powerful Mode",
         icon="mdi:speedometer",
         device_class=SwitchDeviceClass.SWITCH,
     ),
-    SwitchEntityDescription(
+    AguaIOTSwitchEntityDescription(
         key="eco_stop_set",
         name="ECO Stop",
         icon="mdi:leaf-off",
         device_class=SwitchDeviceClass.SWITCH,
     ),
-    SwitchEntityDescription(
+    AguaIOTSwitchEntityDescription(
         key="comfortclima_ability_set",
         name="Comfort Clima",
         icon="mdi:thermostat-auto",
         device_class=SwitchDeviceClass.SWITCH,
     ),
-    SwitchEntityDescription(
+    AguaIOTSwitchEntityDescription(
         key="sleep_mode_set",
         name="Sleep Mode",
         icon="mdi:sleep",
         device_class=SwitchDeviceClass.SWITCH,
         entity_category=EntityCategory.CONFIG,
+    ),
+    AguaIOTSwitchEntityDescription(
+        key="prenota_off_set",
+        name="Stop After Wood",
+        icon="mdi:power-off",
+        device_class=SwitchDeviceClass.SWITCH,
+        force_enabled=True,
+        on_value=1,
     ),
 )
 
