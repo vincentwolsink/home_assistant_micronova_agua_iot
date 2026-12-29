@@ -521,6 +521,8 @@ class Device:
         self.__register_map_dict = register_map or {}
         self.__register_dict = {}
         self.__register_aliases = None
+        # Time of the last read, as a POSIX timestamp.
+        self.read_time = None
         self.__mac = mac or self.__device_info.get("mac")
 
     async def update_mapping(self):
@@ -536,6 +538,7 @@ class Device:
     def apply_raw_data(self, raw_data):
         """Build the register values from a raw buffer read."""
         self.__register_dict = self.__build_register_dict(raw_data)
+        self.read_time = time.time()
 
     def __build_register_dict(self, raw_data):
         register_dict = {}

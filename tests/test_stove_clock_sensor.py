@@ -12,6 +12,7 @@ pytest.importorskip(
     "homeassistant.components.sensor", reason="homeassistant is required"
 )
 
+aguaiot_module = load_component_module("aguaiot")
 const = load_component_module("const")
 sensor = load_component_module("sensor")
 
@@ -65,8 +66,8 @@ def test_offset_to_home_assistant_time(aguaiot_mock):
     entity = make_sensor(aguaiot_mock)
     now = datetime(2026, 11, 14, 12, 25, 10, tzinfo=TZ)
 
-    with patch.object(sensor.dt, "now", return_value=now):
-        assert entity.extra_state_attributes == {"offset_minutes": 80}
+    entity._device.read_time = now.timestamp()
+    assert entity.extra_state_attributes == {"offset_minutes": 80}
 
 
 @pytest.mark.parametrize(
@@ -80,9 +81,9 @@ def test_offset_to_home_assistant_time(aguaiot_mock):
 def test_repeated_dst_hour_takes_closest_occurrence(aguaiot_mock, now, offset):
     entity = make_sensor(aguaiot_mock, hour=2, minute=30, day=25, month=10)
 
-    with patch.object(sensor.dt, "now", return_value=now.astimezone(TZ)):
-        assert entity.native_value.timestamp() == now.timestamp() - 60
-        assert entity.extra_state_attributes == {"offset_minutes": offset}
+    entity._device.read_time = now.timestamp()
+    assert entity.native_value.timestamp() == now.timestamp() - 60
+    assert entity.extra_state_attributes == {"offset_minutes": offset}
 
 
 @pytest.mark.parametrize("second", [0, 10, 45, 59])
@@ -90,8 +91,27 @@ def test_same_minute_has_no_offset(aguaiot_mock, second):
     entity = make_sensor(aguaiot_mock)
     now = datetime(2026, 11, 14, 13, 45, second, 500000, tzinfo=TZ)
 
-    with patch.object(sensor.dt, "now", return_value=now):
+    entity._device.read_time = now.timestamp()
+    assert entity.extra_state_attributes == {"offset_minutes": 0}
+
+
+def test_stale_reading_does_not_drift(aguaiot_mock):
+    entity = make_sensor(aguaiot_mock)
+    entity._device.read_time = datetime(2026, 11, 14, 13, 45, 20, tzinfo=TZ).timestamp()
+    later = datetime(2026, 11, 14, 13, 55, tzinfo=TZ)
+
+    with patch.object(sensor.dt, "now", return_value=later):
         assert entity.extra_state_attributes == {"offset_minutes": 0}
+
+
+def test_read_time_is_set_on_read(aguaiot_mock):
+    entity = make_sensor(aguaiot_mock)
+    entity._device.read_time = None
+
+    with patch.object(aguaiot_module.time, "time", return_value=1234.5):
+        entity._device.apply_raw_data({})
+
+    assert entity._device.read_time == 1234.5
 
 
 def test_invalid_date_has_no_value(aguaiot_mock):

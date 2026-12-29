@@ -213,12 +213,20 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
         except ValueError:
             return None
         # A wall time in the repeated hour after the DST change exists twice.
-        # Take the occurrence closest to the time of Home Assistant.
+        # Take the occurrence closest to the time the registers were read.
         tz = dt.get_default_time_zone()
-        now = dt.now().timestamp()
+        read = self._read_time().timestamp()
         return min(
             (naive.replace(tzinfo=tz, fold=fold) for fold in (0, 1)),
-            key=lambda value: abs(value.timestamp() - now),
+            key=lambda value: abs(value.timestamp() - read),
+        )
+
+    def _read_time(self):
+        """Time the registers were read, so a stale reading shows no drift."""
+        if self._device.read_time is None:
+            return dt.now()
+        return datetime.fromtimestamp(
+            self._device.read_time, dt.get_default_time_zone()
         )
 
     @property
@@ -227,10 +235,10 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        """Difference to the time of Home Assistant, in whole minutes."""
+        """Difference to the time of the read, in whole minutes."""
         stove = self._stove_time()
         if stove is None:
             return None
         # The stove clock has no seconds, compare at minute precision.
-        now = dt.now().replace(second=0, microsecond=0)
-        return {"offset_minutes": round((stove.timestamp() - now.timestamp()) / 60)}
+        read = self._read_time().replace(second=0, microsecond=0)
+        return {"offset_minutes": round((stove.timestamp() - read.timestamp()) / 60)}
