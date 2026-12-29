@@ -85,6 +85,15 @@ def test_repeated_dst_hour_takes_closest_occurrence(aguaiot_mock, now, offset):
         assert entity.extra_state_attributes == {"offset_minutes": offset}
 
 
+@pytest.mark.parametrize("second", [0, 10, 45, 59])
+def test_same_minute_has_no_offset(aguaiot_mock, second):
+    entity = make_sensor(aguaiot_mock)
+    now = datetime(2026, 11, 14, 13, 45, second, 500000, tzinfo=TZ)
+
+    with patch.object(sensor.dt, "now", return_value=now):
+        assert entity.extra_state_attributes == {"offset_minutes": 0}
+
+
 def test_invalid_date_has_no_value(aguaiot_mock):
     entity = make_sensor(aguaiot_mock, month=0)
 

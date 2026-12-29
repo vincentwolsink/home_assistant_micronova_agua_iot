@@ -231,6 +231,6 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
         stove = self._stove_time()
         if stove is None:
             return None
-        return {
-            "offset_minutes": round((stove.timestamp() - dt.now().timestamp()) / 60)
-        }
+        # The stove clock has no seconds, compare at minute precision.
+        now = dt.now().replace(second=0, microsecond=0)
+        return {"offset_minutes": round((stove.timestamp() - now.timestamp()) / 60)}
