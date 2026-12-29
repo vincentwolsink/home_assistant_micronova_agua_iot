@@ -23,6 +23,20 @@
     "sync_clock": {
       "name": "Sincronizza l'orologio della stufa",
       "description": "Sincronizza data e ora della stufa con quelle attuali di Home Assistant."
+    },
+    "set_registers": {
+      "name": "Imposta registri della stufa",
+      "description": "Scrive più registri della stufa in un unico comando batch così da contare come un solo tentativo di scrittura EEPROM.",
+      "fields": {
+        "registers": {
+          "name": "Registri",
+          "description": "Mappa di chiavi di registro e valori target (numeri o descrizioni del registro come OFF, AUTO, MAN)."
+        },
+        "skip_unchanged": {
+          "name": "Salta registri invariati",
+          "description": "Salta i registri di configurazione ed EEPROM il cui valore in cache corrisponde già al valore target."
+        }
+      }
     }
   },
   "options": {

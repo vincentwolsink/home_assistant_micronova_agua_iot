@@ -23,6 +23,20 @@
     "sync_clock": {
       "name": "Synchroniser l'horloge du poêle",
       "description": "Synchronise l'heure et la date du poêle avec l'heure et la date actuelles de Home Assistant."
+    },
+    "set_registers": {
+      "name": "Définir les registres du poêle",
+      "description": "Écrit plusieurs registres du poêle en une seule commande afin de ne compter qu'une seule tentative d'écriture EEPROM.",
+      "fields": {
+        "registers": {
+          "name": "Registres",
+          "description": "Association de clés de registre et de valeurs cibles (nombres ou descriptions de registre comme OFF, AUTO, MAN)."
+        },
+        "skip_unchanged": {
+          "name": "Ignorer les registres inchangés",
+          "description": "Ignore les registres de configuration et EEPROM dont la valeur en cache correspond déjà à la valeur cible."
+        }
+      }
     }
   },
   "options": {

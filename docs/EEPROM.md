@@ -13,7 +13,7 @@ The integration only counts writes that it sends itself. Changes made with anoth
 ## What counts as an EEPROM write
 
 - Writes to register offsets at or above `32768` are EEPROM writes.
-- A command that writes several registers counts as one attempt.
+- A command that writes several registers counts as one attempt. Automations that need to update several settings at once (for example power and multiple fan/canalization speeds) can use the `aguaiot.set_registers` action to combine them into a single write command and skip registers already at their target value.
 - Reading EEPROM registers, including normal polling, does not consume write cycles and is not counted.
 - RAM writes are not counted.
 

@@ -23,6 +23,20 @@
     "sync_clock": {
       "name": "Ofenuhr synchronisieren",
       "description": "Synchronisiert Uhrzeit und Datum des Ofens mit der aktuellen Uhrzeit und dem Datum von Home Assistant."
+    },
+    "set_registers": {
+      "name": "Ofenregister setzen",
+      "description": "Schreibt mehrere Ofenregister in einem einzigen Befehl, sodass sie als ein EEPROM-Schreibversuch zählen.",
+      "fields": {
+        "registers": {
+          "name": "Register",
+          "description": "Zuordnung von Registerschlüsseln zu Zielwerten (Zahlen oder Registerbeschreibungen wie OFF, AUTO, MAN)."
+        },
+        "skip_unchanged": {
+          "name": "Unveränderte Register überspringen",
+          "description": "Überspringt Konfigurations- und EEPROM-Register, deren gespeicherter Wert bereits dem Zielwert entspricht."
+        }
+      }
     }
   },
   "options": {

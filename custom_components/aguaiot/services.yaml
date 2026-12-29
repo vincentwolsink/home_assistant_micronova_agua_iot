@@ -2,3 +2,22 @@ sync_clock:
   target:
     entity:
       domain: climate
+
+set_registers:
+  target:
+    entity:
+      domain: climate
+  fields:
+    registers:
+      required: true
+      example:
+        power_set: 2
+        vent_front_set: "OFF"
+        canalization_sx_set: "6"
+      selector:
+        object:
+    skip_unchanged:
+      required: false
+      default: true
+      selector:
+        boolean:

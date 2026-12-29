@@ -27,6 +27,20 @@
     "sync_clock": {
       "name": "Synchronize Stove Clock",
       "description": "Synchronize stove time and date with the current Home Assistant time and date."
+    },
+    "set_registers": {
+      "name": "Set Stove Registers",
+      "description": "Write multiple stove registers in a single batch command so they count as one EEPROM write attempt.",
+      "fields": {
+        "registers": {
+          "name": "Registers",
+          "description": "Mapping of register keys to target values (numbers or register descriptions such as OFF, AUTO, MAN)."
+        },
+        "skip_unchanged": {
+          "name": "Skip unchanged registers",
+          "description": "Skip config and EEPROM registers whose cached value already matches the target value."
+        }
+      }
     }
   },
   "options": {

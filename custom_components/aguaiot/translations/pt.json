@@ -23,6 +23,20 @@
     "sync_clock": {
       "name": "Sincronizar Relógio do Forno",
       "description": "Sincroniza a hora e a data do forno com a hora e a data atuais do Home Assistant."
+    },
+    "set_registers": {
+      "name": "Definir registos da salamandra",
+      "description": "Escreve vários registos da salamandra num único comando para contar como apenas uma tentativa de escrita EEPROM.",
+      "fields": {
+        "registers": {
+          "name": "Registos",
+          "description": "Mapeamento de chaves de registo para valores alvo (números ou descrições de registo como OFF, AUTO, MAN)."
+        },
+        "skip_unchanged": {
+          "name": "Ignorar registos inalterados",
+          "description": "Ignora registos de configuração e EEPROM cujo valor em cache já corresponda ao valor alvo."
+        }
+      }
     }
   },
   "options": {
