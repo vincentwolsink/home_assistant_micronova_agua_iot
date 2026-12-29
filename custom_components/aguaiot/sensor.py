@@ -1,4 +1,5 @@
 import numbers
+from datetime import datetime
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -10,8 +11,9 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
+from homeassistant.util import dt
 
-from .const import DOMAIN, SENSORS
+from .const import CLOCK_REGISTERS, DOMAIN, SENSORS
 from .entity_binding import setup_bound_entities
 from .registers import DescriptionBinder
 
@@ -41,6 +43,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             )
         )
         sensors.append(AguaIOTEepromWritesSensor(coordinator, device))
+        if all(key in device.registers for key in CLOCK_REGISTERS):
+            sensors.append(AguaIOTClockSensor(coordinator, device))
 
     setup_bound_entities(
         config_entry, coordinator, async_add_entities, binders, entities=sensors
@@ -158,3 +162,69 @@ class AguaIOTEepromWritesSensor(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self):
         return self.coordinator.eeprom_writes_per_day.get(str(self._device.id_device))
+
+
+class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
+    """Date and time of the stove clock, read from the clock registers.
+
+    The stove has no time zone; its clock is read as local time of Home
+    Assistant, the same time the Sync Clock button writes.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:clock-outline"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator, device):
+        super().__init__(coordinator)
+        self._device = device
+
+    @property
+    def unique_id(self):
+        return f"{self._device.id_device}_stove_clock"
+
+    @property
+    def name(self):
+        return "Stove Clock"
+
+    @property
+    def device_info(self):
+        return DeviceInfo(
+            identifiers={(DOMAIN, self._device.id_device)},
+            name=self._device.name,
+            manufacturer="Micronova",
+            model=self._device.name_product,
+        )
+
+    def _stove_time(self):
+        values = []
+        for key in CLOCK_REGISTERS:
+            value = self._device.get_register_value(key)
+            if value is None:
+                return None
+            try:
+                values.append(int(value))
+            except (TypeError, ValueError):
+                return None
+        hour, minute, day, month, year = values
+        if year < 100:
+            year += 2000
+        try:
+            return datetime(
+                year, month, day, hour, minute, tzinfo=dt.get_default_time_zone()
+            )
+        except ValueError:
+            return None
+
+    @property
+    def native_value(self):
+        return self._stove_time()
+
+    @property
+    def extra_state_attributes(self):
+        """Difference to the time of Home Assistant, in whole minutes."""
+        stove = self._stove_time()
+        if stove is None:
+            return None
+        return {"offset_minutes": round((stove - dt.now()).total_seconds() / 60)}
