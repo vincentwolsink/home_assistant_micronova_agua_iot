@@ -208,14 +208,18 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
             except (TypeError, ValueError):
                 return None
         hour, minute, day, month, year = values
-        if year < 100:
-            year += 2000
         try:
-            return datetime(
-                year, month, day, hour, minute, tzinfo=dt.get_default_time_zone()
-            )
+            naive = datetime(year, month, day, hour, minute)
         except ValueError:
             return None
+        # A wall time in the repeated hour after the DST change exists twice.
+        # Take the occurrence closest to the time of Home Assistant.
+        tz = dt.get_default_time_zone()
+        now = dt.now().timestamp()
+        return min(
+            (naive.replace(tzinfo=tz, fold=fold) for fold in (0, 1)),
+            key=lambda value: abs(value.timestamp() - now),
+        )
 
     @property
     def native_value(self):
@@ -227,4 +231,6 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
         stove = self._stove_time()
         if stove is None:
             return None
-        return {"offset_minutes": round((stove - dt.now()).total_seconds() / 60)}
+        return {
+            "offset_minutes": round((stove.timestamp() - dt.now().timestamp()) / 60)
+        }

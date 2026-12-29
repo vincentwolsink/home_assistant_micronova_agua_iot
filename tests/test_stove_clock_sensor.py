@@ -22,7 +22,7 @@ def register_map(hour=13, minute=45, day=14, month=11, year=2026):
     values = dict(
         zip(const.CLOCK_REGISTERS, (hour, minute, day, month, year), strict=True)
     )
-    return {
+    registers = {
         key: {
             "reg_key": key,
             "offset": offset,
@@ -34,6 +34,11 @@ def register_map(hour=13, minute=45, day=14, month=11, year=2026):
         }
         for offset, key in enumerate(const.CLOCK_REGISTERS, start=1)
     }
+    # The stove stores the year as two digits, the register map adds 2000.
+    registers["calendar_year_set"].update(
+        formula="#+2000", formula_inverse="#-2000", value_raw=str(year - 2000)
+    )
+    return registers
 
 
 def make_sensor(aguaiot_mock, **values):
@@ -62,6 +67,22 @@ def test_offset_to_home_assistant_time(aguaiot_mock):
 
     with patch.object(sensor.dt, "now", return_value=now):
         assert entity.extra_state_attributes == {"offset_minutes": 80}
+
+
+@pytest.mark.parametrize(
+    ("now", "offset"),
+    [
+        # 02:30 exists twice on 25 October 2026, first in CEST, then in CET.
+        (datetime(2026, 10, 25, 0, 31, tzinfo=ZoneInfo("UTC")), -1),
+        (datetime(2026, 10, 25, 1, 31, tzinfo=ZoneInfo("UTC")), -1),
+    ],
+)
+def test_repeated_dst_hour_takes_closest_occurrence(aguaiot_mock, now, offset):
+    entity = make_sensor(aguaiot_mock, hour=2, minute=30, day=25, month=10)
+
+    with patch.object(sensor.dt, "now", return_value=now.astimezone(TZ)):
+        assert entity.native_value.timestamp() == now.timestamp() - 60
+        assert entity.extra_state_attributes == {"offset_minutes": offset}
 
 
 def test_invalid_date_has_no_value(aguaiot_mock):
