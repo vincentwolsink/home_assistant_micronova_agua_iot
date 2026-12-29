@@ -1,5 +1,5 @@
 import numbers
-from datetime import datetime
+from datetime import UTC, datetime
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -197,7 +197,8 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
             model=self._device.name_product,
         )
 
-    def _stove_time(self):
+    @property
+    def native_value(self):
         values = []
         for key in CLOCK_REGISTERS:
             value = self._device.get_register_value(key)
@@ -212,33 +213,15 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
             naive = datetime(year, month, day, hour, minute)
         except ValueError:
             return None
-        # A wall time in the repeated hour after the DST change exists twice.
-        # Take the occurrence closest to the time the registers were read.
+        # Around a DST change a wall time can exist twice or not at all. Drop
+        # the times that do not exist and take the occurrence closest to now.
         tz = dt.get_default_time_zone()
-        read = self._read_time().timestamp()
-        return min(
-            (naive.replace(tzinfo=tz, fold=fold) for fold in (0, 1)),
-            key=lambda value: abs(value.timestamp() - read),
-        )
-
-    def _read_time(self):
-        """Time the registers were read, so a stale reading shows no drift."""
-        if self._device.read_time is None:
-            return dt.now()
-        return datetime.fromtimestamp(
-            self._device.read_time, dt.get_default_time_zone()
-        )
-
-    @property
-    def native_value(self):
-        return self._stove_time()
-
-    @property
-    def extra_state_attributes(self):
-        """Difference to the time of the read, in whole minutes."""
-        stove = self._stove_time()
-        if stove is None:
+        candidates = [
+            value
+            for value in (naive.replace(tzinfo=tz, fold=fold) for fold in (0, 1))
+            if value.astimezone(UTC).astimezone(tz).replace(tzinfo=None) == naive
+        ]
+        if not candidates:
             return None
-        # The stove clock has no seconds, compare at minute precision.
-        read = self._read_time().replace(second=0, microsecond=0)
-        return {"offset_minutes": round((stove.timestamp() - read.timestamp()) / 60)}
+        now = dt.now().timestamp()
+        return min(candidates, key=lambda value: abs(value.timestamp() - now))
