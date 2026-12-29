@@ -13,7 +13,6 @@ The integration only counts writes that it sends itself. Changes made with anoth
 ## What counts as an EEPROM write
 
 - Writes to register offsets at or above `32768` are EEPROM writes.
-- A command that writes several registers counts as one attempt.
 - Reading EEPROM registers, including normal polling, does not consume write cycles and is not counted.
 - RAM writes are not counted.
 
