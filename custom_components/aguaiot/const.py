@@ -812,6 +812,12 @@ SWITCHES = (
         device_class=SwitchDeviceClass.SWITCH,
     ),
     SwitchEntityDescription(
+        key="comfortclima_ability_set",
+        name="Comfort Clima",
+        icon="mdi:thermostat-auto",
+        device_class=SwitchDeviceClass.SWITCH,
+    ),
+    SwitchEntityDescription(
         key="sleep_mode_set",
         name="Sleep Mode",
         icon="mdi:sleep",
@@ -881,6 +887,20 @@ NUMBERS = (
         native_min_value=0,
         native_max_value=30,
         force_enabled=True,
+    ),
+    AguaIOTNumberEntityDescription(
+        key="comfortclima_restart_set",
+        name="Comfort Clima Restart Delta",
+        icon="mdi:thermometer-chevron-down",
+        native_step=1,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    ),
+    AguaIOTNumberEntityDescription(
+        key="comfortclima_time_set",
+        name="Comfort Clima Time",
+        icon="mdi:timer-outline",
+        native_step=1,
+        native_unit_of_measurement="min",
     ),
     AguaIOTNumberEntityDescription(
         key="p_quality_p12_set",
