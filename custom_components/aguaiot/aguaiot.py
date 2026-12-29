@@ -32,6 +32,12 @@ HEADER = {"Accept": HEADER_ACCEPT, "Content-Type": HEADER_CONTENT_TYPE}
 # Raw value returned by the wifi module when a register read fails
 READING_ERROR_VALUE = 0x8000
 
+# Offsets at or above this threshold reside in stove EEPROM.
+EEPROM_OFFSET_THRESHOLD = 32768
+
+# RAM command registers that must never be suppressed as no-ops.
+_COMMAND_REGISTERS = frozenset({"status_managed_get", "allarm_reset_set"})
+
 
 class aguaiot:
     def __init__(
@@ -575,6 +581,42 @@ class Device:
 
         return register_dict
 
+    def __register_definition(self, key):
+        """Return cached register metadata, falling back to the register map."""
+        return self.get_register(key) or self.__register_map_dict.get(key, {})
+
+    def __resolve_value(self, item, value, language=None):
+        """Normalize a register value, resolving enc_val descriptions when given a string."""
+        if isinstance(value, bool):
+            return int(value)
+        if not isinstance(value, str):
+            return value
+
+        text = value.strip()
+        if not text:
+            raise ValueError(f"Empty value for register '{item}'")
+
+        text_upper = text.upper()
+        options = self.get_register_value_options(item, language)
+        for opt_val, desc in options.items():
+            if str(desc).strip().upper() == text_upper:
+                return opt_val
+
+        reg = self.__register_definition(item)
+        if "enc_val" in reg:
+            for lang in ("ENG", None):
+                for entry in reg["enc_val"]:
+                    if lang is not None and entry.get("lang") != lang:
+                        continue
+                    if str(entry.get("description", "")).strip().upper() == text_upper:
+                        return entry["value"]
+
+        try:
+            num = float(text)
+        except ValueError as err:
+            raise ValueError(f"Invalid value '{value}' for register '{item}'") from err
+        return int(num) if num.is_integer() else num
+
     def __is_described_value(self, item, value) -> bool:
         """Return True when the register map describes the value.
 
@@ -585,6 +627,34 @@ class Device:
             float(option) for option in self.get_register_value_options(item)
         }
 
+    def __is_noop_write(self, key, prepared_value) -> bool:
+        """Return True when a cached config/EEPROM register already holds prepared_value.
+
+        RAM command registers (such as status_managed_get or allarm_reset_set) and
+        unread/errored registers are never treated as no-ops.
+        """
+        reg = self.get_register(key)
+        if not reg:
+            return False
+        current_raw = reg.get("value_raw")
+        if current_raw is None or reg.get("value") is None:
+            return False
+        if key in _COMMAND_REGISTERS or canonical_key(key) in _COMMAND_REGISTERS:
+            return False
+
+        offset = reg.get("offset")
+        is_eeprom = bool(reg.get("is_eeprom")) or (
+            offset is not None and int(offset) >= EEPROM_OFFSET_THRESHOLD
+        )
+        if not (is_eeprom or reg.get("reg_type") == "SET"):
+            return False
+
+        mask = int(reg.get("mask", 0xFFFF))
+        try:
+            return int(current_raw) == (int(prepared_value) & mask)
+        except (TypeError, ValueError):
+            return False
+
     def __prepare_value_for_writing(
         self, item, value, limit_value_raw=False, allow_described: bool = False
     ):
@@ -594,6 +664,11 @@ class Device:
         when the register map describes it. Some register maps describe a
         value, such as 0 for off, that their limits exclude.
         """
+        if item not in self.__register_map_dict:
+            raise AguaIOTError(f"Unknown register: {item}")
+
+        value = self.__resolve_value(item, value)
+
         set_min = self.__register_map_dict[item]["set_min"]
         set_max = self.__register_map_dict[item]["set_max"]
 
@@ -730,21 +805,23 @@ class Device:
             return self.get_register_value(key)
 
     def get_register_value_options(self, key, language=None):
-        if "enc_val" in self.get_register(key):
+        reg = self.__register_definition(key)
+        if "enc_val" in reg:
             lang = language if language else self.__aguaiot.language
             if lang not in self.get_register_value_options_languages(key):
                 lang = "ENG"
 
             return {
                 item["value"]: item["description"]
-                for item in self.get_register(key).get("enc_val")
+                for item in reg.get("enc_val")
                 if item["lang"] == lang
             }
         return {}
 
     def get_register_value_options_languages(self, key):
-        if "enc_val" in self.get_register(key):
-            return {item["lang"] for item in self.get_register(key).get("enc_val")}
+        reg = self.__register_definition(key)
+        if "enc_val" in reg:
+            return {item["lang"] for item in reg.get("enc_val")}
         return set()
 
     def __enable_register_key(self, key):
@@ -806,18 +883,45 @@ class Device:
                 f"Error while trying to set: key={key} value={value} ({err})"
             ) from err
 
-    async def set_register_values(self, items, limit_value_raw=False):
-        for key in items:
-            items[key] = self.__prepare_value_for_writing(
-                key, items[key], limit_value_raw=limit_value_raw
+    async def set_register_values(
+        self,
+        items,
+        limit_value_raw=False,
+        allow_described: bool = False,
+        skip_unchanged: bool = False,
+    ) -> bool:
+        prepared_items = {}
+        for key, raw_value in items.items():
+            if raw_value is None:
+                raise AguaIOTError(f"Error while trying to set '{key}' to None")
+            prepared_value = self.__prepare_value_for_writing(
+                key,
+                raw_value,
+                limit_value_raw=limit_value_raw,
+                allow_described=allow_described,
             )
+            if skip_unchanged and self.__is_noop_write(key, prepared_value):
+                _LOGGER.debug(
+                    "Skipping no-op write for register '%s' (already raw=%s)",
+                    key,
+                    prepared_value,
+                )
+                continue
+            prepared_items[key] = prepared_value
+
+        if not prepared_items:
+            _LOGGER.debug(
+                "Skipping write request: all registers already at target values"
+            )
+            return False
 
         try:
-            await self.__request_writing(items)
+            await self.__request_writing(prepared_items)
         except AguaIOTError as err:
             raise AguaIOTError(
-                f"Error while trying to set: items={items} ({err})"
+                f"Error while trying to set: items={prepared_items} ({err})"
             ) from err
+        return True
 
     async def sync_clock(self, now):
         """Set the stove clock to the given time and date."""

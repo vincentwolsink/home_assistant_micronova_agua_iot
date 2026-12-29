@@ -4,7 +4,9 @@ import dataclasses
 import logging
 import numbers
 import re
+from typing import Any
 
+import voluptuous as vol
 from homeassistant.components.climate import ClimateEntity
 from homeassistant.components.climate.const import (
     ClimateEntityFeature,
@@ -17,6 +19,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
@@ -123,6 +126,16 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         "sync_clock",
         {},
         "sync_clock",
+    )
+    platform.async_register_entity_service(
+        "set_registers",
+        {
+            vol.Required("registers"): {
+                cv.string: vol.Any(int, float, str),
+            },
+            vol.Optional("skip_unchanged", default=True): cv.boolean,
+        },
+        "set_registers",
     )
 
 
@@ -281,6 +294,26 @@ class AguaIOTClimateDevice(CoordinatorEntity, ClimateEntity):
     def _max_temperature(self, key):
         """Return the maximum temperature of a register."""
         return self._device.get_register_value_max(key)
+
+    async def set_registers(
+        self, registers: dict[str, Any], skip_unchanged: bool = True
+    ) -> None:
+        """Write multiple stove registers in a single batch command."""
+        if not registers:
+            return
+        normalized = {
+            str(key).strip().lower(): value for key, value in registers.items()
+        }
+        try:
+            written = await self._device.set_register_values(
+                normalized,
+                allow_described=True,
+                skip_unchanged=skip_unchanged,
+            )
+            if written:
+                await self.coordinator.async_request_refresh()
+        except (ValueError, AguaIOTError) as err:
+            raise HomeAssistantError(f"Failed to set registers: {err}") from err
 
 
 class AguaIOTAirDevice(AguaIOTClimateDevice):

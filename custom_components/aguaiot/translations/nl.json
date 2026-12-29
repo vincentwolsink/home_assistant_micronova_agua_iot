@@ -23,6 +23,20 @@
     "sync_clock": {
       "name": "Synchroniseer Kachel Klok",
       "description": "Synchroniseer kachel datum en tijd met de huidige Home Assistant datum en tijd."
+    },
+    "set_registers": {
+      "name": "Kachelregisters instellen",
+      "description": "Schrijft meerdere kachelregisters in één opdracht zodat dit als één EEPROM-schrijfpoging telt.",
+      "fields": {
+        "registers": {
+          "name": "Registers",
+          "description": "Koppeling van registersleutels aan doelwaarden (getallen of registerbeschrijvingen zoals OFF, AUTO, MAN)."
+        },
+        "skip_unchanged": {
+          "name": "Ongewijzigde registers overslaan",
+          "description": "Slaat configuratie- en EEPROM-registers over waarvan de gecachte waarde al overeenkomt met de doelwaarde."
+        }
+      }
     }
   },
   "options": {
