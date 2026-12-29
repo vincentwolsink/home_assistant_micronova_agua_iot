@@ -93,6 +93,7 @@ CONF_BLE_SERVICE_UUID = "ble_service_uuid"
 CONF_BLE_CHAR_UUID = "ble_char_uuid"
 
 CONNECTION_MODE_CLOUD = "connection_cloud"
+CONNECTION_MODE_FIXTURE = "connection_fixture"
 CONNECTION_MODE_BLUETOOTH = "connection_bluetooth"
 CONNECTION_MODE_LOCAL_MQTT = "connection_local_mqtt"
 

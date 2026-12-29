@@ -28,7 +28,8 @@ from .aguaiot import (
     aguaiot,
     update_devices,
 )
-from .register_overrides import apply_register_overrides, override_offsets
+from .bootstrap import restore_cached_device
+from .register_overrides import override_offsets
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -295,50 +296,18 @@ class LocalBleAguaIOT:
             http_timeout=self.http_timeout,
             buffer_read_timeout=self.buffer_read_timeout,
         )
-        await cloud.connect()
-
-        self.devices = [
-            Device(
-                dev.id,
-                dev.id_device,
-                dev.id_product,
-                dev.product_serial,
-                dev.name,
-                dev.is_online,
-                dev.name_product,
-                dev.id_registers_map,
-                self,
-                device_info=dev.device_info_data,
-                register_map=apply_register_overrides(
-                    dev.id_registers_map, dev.export_register_map()
-                ),
-                mac=dev.wifi_mac,
+        try:
+            await cloud.connect()
+            self._load_cached_devices(
+                [device.export_cache() for device in cloud.devices]
             )
-            for dev in cloud.devices
-        ]
+        finally:
+            await cloud.close()
         self._cache_dirty = True
 
     def _load_cached_devices(self, cached_devices: list[dict[str, Any]]) -> None:
         """Restore devices from persisted bootstrap cache."""
-        self.devices = [
-            Device(
-                entry["id"],
-                entry["id_device"],
-                entry["id_product"],
-                entry["product_serial"],
-                entry["name"],
-                entry["is_online"],
-                entry["name_product"],
-                entry["id_registers_map"],
-                self,
-                device_info=entry.get("device_info"),
-                register_map=apply_register_overrides(
-                    entry["id_registers_map"], entry.get("register_map")
-                ),
-                mac=entry.get("mac"),
-            )
-            for entry in cached_devices
-        ]
+        self.devices = [restore_cached_device(self, entry) for entry in cached_devices]
 
     async def _fetch_device_registers_mapping(self, device: Device) -> dict[str, Any]:
         """Return the cached registers map."""
@@ -430,15 +399,19 @@ class LocalBleAguaIOT:
         info: dict[int, int] = {}
         for buffer_id in buffer_ids:
             response = await session.get_buffer_reading(buffer_id)
-            payload = response.get("pl", {})
-            items = payload.get("Items") or []
-            values = payload.get("Values") or []
+            payload = response.get("pl")
+            if not isinstance(payload, dict):
+                continue
+            items, values = payload.get("Items"), payload.get("Values")
             if not isinstance(items, list) or not isinstance(values, list):
                 continue
-
-            for idx, item in enumerate(items):
-                if idx < len(values):
-                    info[item] = values[idx]
+            for item, value in zip(items, values, strict=False):
+                if type(item) not in (int, str) or type(value) not in (int, str):
+                    continue
+                try:
+                    info[int(item)] = int(value)
+                except ValueError:
+                    continue
 
         if not info:
             raise AguaIOTUpdateError(
@@ -480,18 +453,20 @@ class LocalBleAguaIOT:
             return
         payload = response.get("pl") if isinstance(response, dict) else None
         if not isinstance(payload, dict):
-            _LOGGER.debug("Unexpected answer to the extra offsets read: %s", response)
+            _LOGGER.debug("Ignoring unexpected response to the extra offsets read")
             return
         items = payload.get("Items")
         values = payload.get("Values")
         if not isinstance(items, list) or not isinstance(values, list):
-            _LOGGER.debug("Unexpected answer to the extra offsets read: %s", payload)
+            _LOGGER.debug("Ignoring invalid payload for the extra offsets read")
             return
         for item, value in zip(items, values):
             try:
                 info[int(item)] = int(value)
             except (TypeError, ValueError):
-                _LOGGER.debug("Extra offset %s is not a number: %r", item, value)
+                _LOGGER.debug(
+                    "Ignoring nonnumeric register data for the extra offsets read"
+                )
 
     async def _request_writing_session(
         self, session: _BleMicronovaSession, payload: dict[str, Any]

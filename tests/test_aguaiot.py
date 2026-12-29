@@ -1,12 +1,16 @@
 """Test the aguaiot class."""
 
 import json
+import logging
+import time
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from tests.helpers import (
     AguaIOTConnectionError,
+    AguaIOTError,
     AguaIOTUnauthorized,
     AguaIOTUpdateError,
     aguaiot,
@@ -107,75 +111,40 @@ class TestInit:
         assert inst.api_url == "https://test.com"
 
 
+@pytest.fixture
+def cloud_http_mock():
+    """Create a cloud client without creating an HTTP connection."""
+    return aguaiot(
+        "https://example.com",
+        "000000",
+        "test@example.com",
+        "synthetic-password",
+        "test-uuid",
+        async_client=AsyncMock(),
+    )
+
+
 class TestConnectFlow:
     @pytest.mark.asyncio
-    async def test_register_app_id_http_error(self):
-        inst = aguaiot(
-            api_url="https://example.com",
-            customer_code="000000",
-            email="test@example.com",
-            password="test",
-            unique_id="test-uuid",
+    @pytest.mark.parametrize("status", [400, 401, 500])
+    async def test_register_app_id_http_error(self, cloud_http_mock, status):
+        cloud_http_mock.async_client.post.return_value = SimpleNamespace(
+            status_code=status
         )
 
-        mock_response = AsyncMock()
-        mock_response.status_code = 500
-        mock_response.text = "Server Error"
+        with pytest.raises(AguaIOTError) as err:
+            await cloud_http_mock.register_app_id()
 
-        mock_client = AsyncMock()
-        mock_client.__aenter__.return_value = mock_client
-        mock_client.post.return_value = mock_response
-
-        inst.async_client = mock_client
-
-        with pytest.raises(AguaIOTUnauthorized):
-            await inst.register_app_id()
+        assert not isinstance(err.value, AguaIOTUnauthorized)
+        assert f"HTTP {status}" in str(err.value)
 
     @pytest.mark.asyncio
-    async def test_register_app_id_unauthorized(self):
-        inst = aguaiot(
-            api_url="https://example.com",
-            customer_code="000000",
-            email="test@example.com",
-            password="test",
-            unique_id="test-uuid",
+    async def test_register_app_id_success(self, cloud_http_mock):
+        cloud_http_mock.async_client.post.return_value = SimpleNamespace(
+            status_code=201
         )
 
-        mock_response = AsyncMock()
-        mock_response.status_code = 400
-        mock_response.text = "Bad Request"
-
-        mock_client = AsyncMock()
-        mock_client.__aenter__.return_value = mock_client
-        mock_client.post.return_value = mock_response
-
-        inst.async_client = mock_client
-
-        with pytest.raises(AguaIOTUnauthorized):
-            await inst.register_app_id()
-
-    @pytest.mark.asyncio
-    async def test_register_app_id_success(self):
-        inst = aguaiot(
-            api_url="https://example.com",
-            customer_code="000000",
-            email="test@example.com",
-            password="test",
-            unique_id="test-uuid",
-        )
-
-        mock_response = AsyncMock()
-        mock_response.status_code = 201
-        mock_response.text = "Created"
-
-        mock_client = AsyncMock()
-        mock_client.__aenter__.return_value = mock_client
-        mock_client.post.return_value = mock_response
-
-        inst.async_client = mock_client
-
-        result = await inst.register_app_id()
-        assert result is True
+        assert await cloud_http_mock.register_app_id() is True
 
     @pytest.mark.asyncio
     async def test_login_success(self):
@@ -194,7 +163,7 @@ class TestConnectFlow:
         future_exp = int(time.time()) + 3600
         token = jwt.encode(
             {"exp": future_exp},
-            "secret",
+            "synthetic-test-signing-key-with-adequate-length",
             algorithm="HS256",
         )
 
@@ -415,3 +384,202 @@ class TestHttpClient:
                 await inst.handle_webcall("GET", "https://example.com/deviceList", {})
         finally:
             await inst.async_client.aclose()
+
+
+def _cloud_token(expires):
+    import jwt
+
+    return jwt.encode(
+        {"exp": expires},
+        "synthetic-test-signing-key-with-adequate-length",
+        algorithm="HS256",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retry_status", [200, 401])
+async def test_cloud_request_recovers_once_after_401(cloud_http_mock, retry_status):
+    import httpx
+
+    cloud_http_mock.token = "initial-access-token"
+    cloud_http_mock.token_expires = time.time() + 120
+    cloud_http_mock.refresh_token = "initial-refresh-token"
+    new_token = _cloud_token(int(time.time()) + 600)
+    cloud_http_mock.async_client.post.return_value = httpx.Response(
+        201, json={"token": new_token, "refresh_token": "rotated-refresh-token"}
+    )
+    cloud_http_mock.async_client.get.side_effect = [
+        httpx.Response(401),
+        httpx.Response(retry_status, json={"result": "ok"}),
+    ]
+
+    async def request():
+        return await cloud_http_mock.handle_webcall(
+            "GET", "https://example.com/deviceList", {}
+        )
+
+    if retry_status == 200:
+        assert await request() == {"result": "ok"}
+    else:
+        with pytest.raises(AguaIOTUnauthorized):
+            await request()
+
+    assert cloud_http_mock.async_client.post.await_count == 1
+    assert cloud_http_mock.async_client.get.await_count == 2
+    assert [
+        call.kwargs["headers"]["Authorization"]
+        for call in cloud_http_mock.async_client.get.await_args_list
+    ] == ["initial-access-token", new_token]
+    assert cloud_http_mock.refresh_token == "rotated-refresh-token"
+
+
+@pytest.mark.asyncio
+async def test_cloud_login_server_error_keeps_credentials_distinct(cloud_http_mock):
+    import httpx
+
+    cloud_http_mock.async_client.post.return_value = httpx.Response(500)
+
+    with pytest.raises(AguaIOTError, match="HTTP 500") as err:
+        await cloud_http_mock.login()
+
+    assert not isinstance(err.value, AguaIOTUnauthorized)
+
+
+@pytest.mark.asyncio
+async def test_cloud_refresh_uses_login_for_expired_refresh_credentials(
+    cloud_http_mock,
+):
+    import httpx
+
+    token = _cloud_token(int(time.time()) + 600)
+    cloud_http_mock.refresh_token = "old-refresh-token"
+    cloud_http_mock.async_client.post.side_effect = [
+        httpx.Response(401),
+        httpx.Response(
+            200, json={"token": token, "refresh_token": "new-refresh-token"}
+        ),
+    ]
+
+    assert await cloud_http_mock.do_refresh_token() is True
+
+    assert cloud_http_mock.token == token
+    assert cloud_http_mock.refresh_token == "new-refresh-token"
+    assert [
+        call.args[0].rsplit("/", 1)[-1]
+        for call in cloud_http_mock.async_client.post.await_args_list
+    ] == ["refreshToken", "userLogin"]
+
+
+@pytest.mark.asyncio
+async def test_cloud_debug_logs_exclude_request_and_response_data(
+    cloud_http_mock, caplog
+):
+    import httpx
+
+    caplog.set_level(logging.DEBUG, logger=type(cloud_http_mock).__module__)
+    token = _cloud_token(int(time.time()) + 600)
+    refreshed_token = _cloud_token(int(time.time()) + 1200)
+    refresh_token = "synthetic-refresh-token"
+    cloud_http_mock.async_client.post.side_effect = [
+        httpx.Response(201, text="synthetic-registration-body"),
+        httpx.Response(200, json={"token": token, "refresh_token": refresh_token}),
+        httpx.Response(201, json={"token": refreshed_token}),
+        httpx.Response(200, json={"data": "synthetic-response-payload"}),
+    ]
+
+    await cloud_http_mock.register_app_id()
+    await cloud_http_mock.login()
+    await cloud_http_mock.do_refresh_token()
+    await cloud_http_mock.handle_webcall(
+        "POST",
+        "https://example.com/deviceJobStatus/synthetic-job-id",
+        {"data": "synthetic-request-payload"},
+    )
+
+    assert "token refresh: HTTP 201" in caplog.text
+    for private_value in (
+        cloud_http_mock.unique_id,
+        cloud_http_mock.email,
+        cloud_http_mock.password,
+        token,
+        refreshed_token,
+        refresh_token,
+        "synthetic-registration-body",
+        "synthetic-job-id",
+        "synthetic-request-payload",
+        "synthetic-response-payload",
+    ):
+        assert private_value not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_cloud_can_close_owned_http_client():
+    client = aguaiot("https://example.com", "000", "test@example.com", "test", "id")
+
+    assert not client.async_client.is_closed
+    await client.close()
+    assert client.async_client.is_closed
+
+
+@pytest.mark.asyncio
+async def test_cloud_reuses_injected_client_without_closing_it():
+    import httpx
+
+    token = _cloud_token(int(time.time()) + 600)
+
+    async def handle_request(request):
+        if request.url.path == "/appSignup":
+            return httpx.Response(201)
+        return httpx.Response(200, json={"token": token, "refresh_token": "test-token"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle_request)) as http:
+        client = aguaiot(
+            "https://example.com",
+            "000",
+            "test@example.com",
+            "test",
+            "id",
+            async_client=http,
+        )
+
+        assert await client.register_app_id()
+        assert await client.login()
+        await client.close()
+        assert not http.is_closed
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "response",
+    [
+        False,
+        {
+            "jobAnswerStatus": "completed",
+            "jobAnswerData": {"Items": [1, 2], "Values": [3]},
+        },
+        {
+            "jobAnswerStatus": "completed",
+            "jobAnswerData": {"Items": [1], "Values": [2, 3]},
+        },
+        {
+            "jobAnswerStatus": "completed",
+            "jobAnswerData": {"Items": [1], "Values": "3"},
+        },
+        {
+            "jobAnswerStatus": "completed",
+            "jobAnswerData": {"Items": [], "Values": []},
+        },
+        {
+            "jobAnswerStatus": "completed",
+            "jobAnswerData": {"Items": [1], "Values": [None]},
+        },
+    ],
+)
+async def test_cloud_buffer_bad_response_is_an_update_error(cloud_http_mock, response):
+    cloud_http_mock.handle_webcall = AsyncMock(
+        side_effect=[{"idRequest": "job"}, response]
+    )
+    device = SimpleNamespace(id_device="device", id_product="model")
+
+    with pytest.raises(AguaIOTUpdateError):
+        await cloud_http_mock._fetch_device_information(device)

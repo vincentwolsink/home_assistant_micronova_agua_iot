@@ -74,3 +74,26 @@ async def test_a_failed_read_leaves_the_update_untouched(answer):
     await read_override_offsets(TRANSPORT, session, info)
 
     assert info == {8: 5}
+
+
+@pytest.mark.asyncio
+async def test_device_buffer_uses_valid_registers_and_ignores_invalid_values():
+    from unittest.mock import AsyncMock
+
+    session = SimpleNamespace(
+        get_buffer_ids=AsyncMock(return_value=[1, 2]),
+        get_buffer_reading=AsyncMock(
+            side_effect=[
+                {"pl": {"Items": [1, "2", 3], "Values": [None, "0", "not-a-value"]}},
+                {"pl": None},
+            ]
+        ),
+    )
+    transport = SimpleNamespace(_read_override_offsets=AsyncMock())
+
+    values = await real_ble_class()._fetch_device_information_session(
+        transport, session
+    )
+
+    assert values == {2: 0}
+    transport._read_override_offsets.assert_awaited_once_with(session, {2: 0})

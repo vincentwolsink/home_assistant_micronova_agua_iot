@@ -5,10 +5,10 @@ Use an MQTT 3.1.1 broker or protocol-compatible endpoint reachable by both Home 
 
 1. Connect Agua IOT through the cloud once to cache device metadata and register maps.
 2. Install a local MQTT app ([Mosquitto](https://github.com/home-assistant/apps/blob/master/mosquitto/DOCS.md)) if needed.
-3. Create a user/password `navel`/`navel!!` in the MQTT broker configuration.
+3. If the stove firmware requires the default `navel`/`navel!!` credentials, restrict that account to the required stove topics and the broker to your local network. Use separate credentials for Home Assistant.
 4. Point the stove vendor hostname (find it in [const.py](https://github.com/vincentwolsink/home_assistant_micronova_agua_iot/blob/0b6fe6a255973d6e1ee973ee3ac7390752b56d9c/custom_components/aguaiot/const.py#L126)) to your MQTT broker using your router or local DNS service.
    - Some Wi-Fi modules (for example the Nobis Nobi-Fi dongle) connect with MQTTS on port 8883 instead of plain MQTT on port 1883. In that case the broker must also offer a TLS listener; see [Stoves that use MQTTS](#stoves-that-use-mqtts-port-8883).
-5. In Agua IOT options, select **Local MQTT** as connection mode. The shared MQTT connection settings appear next; Leave the host empty to use the existing Home Assistant MQTT integration, or enter a host, port and credentials for a separate connection.
+5. In Agua IOT options, select **Local MQTT** as connection mode. Leave the host empty to use the existing Home Assistant MQTT integration. To use a separate broker connection, give its host, port and credentials. See [TLS for the Home Assistant connection](#tls-for-the-home-assistant-connection).
 6. Save the settings. The mode is accepted after fresh readings arrive from every stove in the account.
 
 Each stove has separate topics, register cache and application session. Configure the broker ACLs for the stove topics below. Stove firmware credentials may be shared and MQTT traffic is often unencrypted; use a trusted LAN.
@@ -25,10 +25,28 @@ Compatibility depends on the Navel protocol and a valid register map for the act
 
 Register reads wait until the stove answers the Identity query. The endpoint must make the current Identity announcement available when the client connects. The learned registration code is saved in the Home Assistant private device cache for later starts and redacted from diagnostics.
 
+## TLS for the Home Assistant connection
+
+Prefer the shared Home Assistant MQTT integration with
+[broker certificate validation](https://www.home-assistant.io/integrations/mqtt/#broker-certificate-validation)
+enabled. Agua IOT then uses the existing broker connection and its certificate settings.
+
+For a separate Agua IOT connection, enable **TLS** in the MQTT options and enter the
+broker's TLS port (commonly 8883). Leave the CA certificate path empty to use the
+system trust store, or enter the path to a PEM CA certificate accessible to the
+Home Assistant process (for example `/ssl/mqtt-ca.crt`). The certificate must
+match the hostname or IP address configured in the connection. A failed
+verification stops the connection.
+
+These options cover the Home Assistant connection. The stove connects to the
+broker separately, using the protocol, credentials and certificate behavior
+supported by its firmware. A stove that only supports plain MQTT still needs a
+plain listener on the local network.
+
 ## Stoves that use MQTTS (port 8883)
 Some Wi-Fi modules connect to the vendor hostname over MQTT with TLS (MQTTS) on port 8883. If your broker only listens on plain MQTT (port 1883), the stove never connects. The module gives up after about 20 seconds, drops its Wi-Fi connection and starts over, which can look like a Wi-Fi or network problem. Check your broker logs or capture the traffic: connection attempts on port 8883 mean you need a TLS listener.
 
-The module accepts a self-signed certificate, so you can create your own certificate authority and server certificate. Replace `<vendor-hostname>` with the hostname from step 4 (for example `nobis.agua-iot.com`) and `<broker-ip>` with the IP address of your broker:
+On firmware that accepts a certificate from a local CA, you can create your own certificate authority and server certificate. Replace `<vendor-hostname>` with the hostname from step 4 (for example `nobis.agua-iot.com`) and `<broker-ip>` with the IP address of your broker:
 
 ```sh
 # Certificate authority
@@ -78,6 +96,6 @@ require_certificate false
 
 With the Home Assistant Mosquitto app, copy `server.crt` and `server.key` to the `/ssl` folder and set `certfile` and `keyfile` in the app configuration; the app then also listens for TLS on port 8883.
 
-Home Assistant itself can keep connecting over plain MQTT on port 1883.
+Use the verified TLS connection described above for Home Assistant. Include the hostname or IP address used by Home Assistant in the broker's certificate subject alternative names.
 
 After you restart the broker, the stove connections should show in the broker logs. If Agua IOT does not answer the stove within about 20 to 30 seconds, the stove drops the connection and tries again, so make sure local MQTT mode is enabled in Agua IOT and connected to the same broker.

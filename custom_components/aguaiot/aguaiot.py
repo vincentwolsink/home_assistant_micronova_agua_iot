@@ -5,7 +5,10 @@ the IOT Agua platform of Micronova
 import asyncio
 import copy
 import logging
+import math
 import time
+from datetime import UTC, datetime
+from urllib.parse import quote
 
 import httpx
 import jwt
@@ -28,6 +31,16 @@ API_PATH_DEVICE_WRITING = "/deviceRequestWriting"
 HEADER_ACCEPT = "application/json, text/javascript, */*; q=0.01"
 HEADER_CONTENT_TYPE = "application/json"
 HEADER = {"Accept": HEADER_ACCEPT, "Content-Type": HEADER_CONTENT_TYPE}
+
+_AUTH_REJECTED = {401, 403}
+_API_OPERATIONS = (
+    API_PATH_DEVICE_LIST,
+    API_PATH_DEVICE_INFO,
+    API_PATH_DEVICE_REGISTERS_MAP,
+    API_PATH_DEVICE_BUFFER_READING,
+    API_PATH_DEVICE_JOB_STATUS.rstrip("/"),
+    API_PATH_DEVICE_WRITING,
+)
 
 # Raw value returned by the wifi module when a register read fails
 READING_ERROR_VALUE = 0x8000
@@ -67,7 +80,11 @@ class aguaiot:
         self.token_expires = None
         self.refresh_token = None
         self.devices = []
-        self.async_client = async_client
+        self._owns_http_client = async_client is None
+        self.async_client = (
+            httpx.AsyncClient() if async_client is None else async_client
+        )
+        self._auth_lock = asyncio.Lock()
         self.http_timeout = http_timeout
         self.buffer_read_timeout = buffer_read_timeout
 
@@ -77,8 +94,10 @@ class aguaiot:
         self.hass = hass
         self.eeprom_limits = eeprom_limits or {}
 
-        if not self.async_client:
-            self.async_client = httpx.AsyncClient()
+    async def close(self):
+        """Close the HTTP client only when owned by this instance."""
+        if self._owns_http_client:
+            await self.async_client.aclose()
 
     async def connect(self):
         await self.register_app_id()
@@ -101,11 +120,61 @@ class aguaiot:
 
         return headers
 
+    async def _request(self, method, url, payload, headers, operation):
+        """Send a request without logging request or response data."""
+        request = self.async_client.post if method == "POST" else self.async_client.get
+        data = {"json": payload} if method == "POST" else {"params": payload}
+        try:
+            response = await request(
+                url,
+                headers=headers,
+                follow_redirects=False,
+                timeout=self.http_timeout,
+                **data,
+            )
+        except httpx.RequestError:
+            raise AguaIOTConnectionError(
+                f"Cloud connection failed during {operation}."
+            ) from None
+        _LOGGER.debug("Cloud %s %s: HTTP %s", method, operation, response.status_code)
+        return response
+
+    @staticmethod
+    def _json_object(response, operation):
+        try:
+            data = response.json()
+        except ValueError:
+            raise AguaIOTError(f"Invalid cloud response during {operation}.") from None
+        if not isinstance(data, dict):
+            raise AguaIOTError(f"Invalid cloud response during {operation}.")
+        return data
+
+    def _set_auth_tokens(self, response, operation, *, require_refresh_token=False):
+        data = self._json_object(response, operation)
+        try:
+            token = data["token"]
+            refresh_token = data.get("refresh_token", self.refresh_token)
+            if require_refresh_token:
+                refresh_token = data["refresh_token"]
+            if not isinstance(token, str) or not token:
+                raise ValueError
+            if not isinstance(refresh_token, str) or not refresh_token:
+                raise ValueError
+            # This claim only schedules refreshes; authorization is decided by
+            # the cloud API when it receives the opaque access token.
+            exp = jwt.decode(token, options={"verify_signature": False})["exp"]
+            if type(exp) not in (int, float) or not math.isfinite(exp):
+                raise ValueError
+        except (jwt.PyJWTError, KeyError, ValueError, OverflowError):
+            raise AguaIOTError(
+                f"Invalid cloud credentials during {operation}."
+            ) from None
+        self.token = token
+        self.refresh_token = refresh_token
+        self.token_expires = exp
+
     async def register_app_id(self):
-        """Register app id with Agua IOT"""
-
-        url = self.api_url + API_PATH_APP_SIGNUP
-
+        """Register app id with Agua IOT."""
         payload = {
             "phone_type": "Android",
             "phone_id": self.unique_id,
@@ -115,135 +184,66 @@ class aguaiot:
             "push_notification_token": self.unique_id,
             "push_notification_active": False,
         }
-
-        try:
-            _LOGGER.debug(
-                "POST Register app - HEADERS: %s DATA: %s", self._headers(), payload
-            )
-            async with self.async_client as client:
-                response = await client.post(
-                    url,
-                    json=payload,
-                    headers=self._headers(),
-                    follow_redirects=False,
-                    timeout=self.http_timeout,
-                )
-                _LOGGER.debug(
-                    "RESPONSE Register app - CODE: %s DATA: %s",
-                    response.status_code,
-                    response.text,
-                )
-        except httpx.TransportError as e:
-            raise AguaIOTConnectionError(f"Connection error to {url}: {e}")
-
+        response = await self._request(
+            "POST",
+            self.api_url + API_PATH_APP_SIGNUP,
+            payload,
+            self._headers(),
+            "app registration",
+        )
         if response.status_code != 201:
-            _LOGGER.error(
-                "Failed to register app id. Code: %s, Response: %s",
-                response.status_code,
-                response.text,
+            raise AguaIOTError(
+                f"Cloud app registration failed (HTTP {response.status_code})."
             )
-            raise AguaIOTUnauthorized("Failed to register app id")
-
         return True
 
     async def login(self):
-        """Authenticate with email and password to Agua IOT"""
-
+        """Authenticate with email and password to Agua IOT."""
         url = self.api_url + API_PATH_LOGIN
-
         payload = {"email": self.email, "password": self.password}
-        extra_headers = {"local": "true", "Authorization": self.unique_id}
-
-        headers = self._headers()
-        headers.update(extra_headers)
-
+        headers = {
+            **self._headers(),
+            "local": "true",
+            "Authorization": self.unique_id,
+        }
         if self.login_api_url is not None:
-            extra_login_headers = {
-                "applicationversion": self.application_version,
-                "url": API_PATH_LOGIN.lstrip("/"),
-                "userid": "null",
-                "aguaid": "null",
-            }
-            headers.update(extra_login_headers)
+            headers.update(
+                applicationversion=self.application_version,
+                url=API_PATH_LOGIN.lstrip("/"),
+                userid="null",
+                aguaid="null",
+            )
             url = self.login_api_url
 
-        try:
-            _LOGGER.debug("POST Login - HEADERS: %s DATA: ***", headers)
-            async with self.async_client as client:
-                response = await client.post(
-                    url,
-                    json=payload,
-                    headers=headers,
-                    follow_redirects=False,
-                    timeout=self.http_timeout,
-                )
-                _LOGGER.debug(
-                    "RESPONSE Login - CODE: %s DATA: %s",
-                    response.status_code,
-                    response.text,
-                )
-        except httpx.TransportError as e:
-            raise AguaIOTConnectionError(f"Connection error to {url}: {e}")
-
+        response = await self._request("POST", url, payload, headers, "login")
+        if response.status_code in _AUTH_REJECTED:
+            raise AguaIOTUnauthorized("Cloud login rejected the credentials.")
         if response.status_code != 200:
-            _LOGGER.error(
-                "Failed to login. Code: %s, Response: %s",
-                response.status_code,
-                response.text,
-            )
-            raise AguaIOTUnauthorized("Failed to login, please check credentials")
+            raise AguaIOTError(f"Cloud login failed (HTTP {response.status_code}).")
 
-        res = response.json()
-        self.token = res["token"]
-        self.refresh_token = res["refresh_token"]
-
-        claimset = jwt.decode(
-            res["token"], options={"verify_signature": False}, algorithms=["none"]
-        )
-        self.token_expires = claimset.get("exp")
-
+        self._set_auth_tokens(response, "login", require_refresh_token=True)
         return True
 
     async def do_refresh_token(self):
-        """Refresh auth token for Agua IOT"""
+        """Refresh auth token or log in once if the refresh token is rejected."""
+        if self.refresh_token is None:
+            return await self.login()
 
-        url = self.api_url + API_PATH_REFRESH_TOKEN
-
-        payload = {"refresh_token": self.refresh_token}
-
-        try:
-            _LOGGER.debug(
-                "POST Refresh token - HEADERS: %s DATA: %s", self._headers(), payload
-            )
-            async with self.async_client as client:
-                response = await client.post(
-                    url,
-                    json=payload,
-                    headers=self._headers(),
-                    follow_redirects=False,
-                    timeout=self.http_timeout,
-                )
-                _LOGGER.debug(
-                    "RESPONSE Refresh token - CODE: %s DATA: %s",
-                    response.status_code,
-                    response.text,
-                )
-        except httpx.TransportError as e:
-            raise AguaIOTConnectionError(f"Connection error to {url}: {e}")
-
-        if response.status_code != 201:
-            _LOGGER.warning("Refresh auth token failed, forcing new login...")
-            await self.login()
-            return
-
-        res = response.json()
-        self.token = res["token"]
-
-        claimset = jwt.decode(
-            res["token"], options={"verify_signature": False}, algorithms=["none"]
+        response = await self._request(
+            "POST",
+            self.api_url + API_PATH_REFRESH_TOKEN,
+            {"refresh_token": self.refresh_token},
+            self._headers(),
+            "token refresh",
         )
-        self.token_expires = claimset.get("exp")
+        if response.status_code in {400, *_AUTH_REJECTED}:
+            return await self.login()
+        if response.status_code != 201:
+            raise AguaIOTError(
+                f"Cloud token refresh failed (HTTP {response.status_code})."
+            )
 
+        self._set_auth_tokens(response, "token refresh")
         return True
 
     async def fetch_devices(self):
@@ -289,56 +289,39 @@ class aguaiot:
         """Update the register values of all devices."""
         await update_devices(self.devices)
 
+    async def _authenticated_request(self, method, url, payload, operation):
+        headers = {
+            **self._headers(),
+            "local": "false",
+            "Authorization": self.token,
+        }
+        return await self._request(method, url, payload, headers, operation)
+
     async def handle_webcall(self, method, url, payload):
-        if time.time() > self.token_expires:
-            await self.do_refresh_token()
+        if self.token_expires is None or time.time() >= self.token_expires:
+            async with self._auth_lock:
+                if self.token_expires is None or time.time() >= self.token_expires:
+                    await self.do_refresh_token()
 
-        extra_headers = {"local": "false", "Authorization": self.token}
-
-        headers = self._headers()
-        headers.update(extra_headers)
-
-        try:
-            _LOGGER.debug("%s %s - HEADERS: %s DATA: %s", method, url, headers, payload)
-            if method == "POST":
-                async with self.async_client as client:
-                    response = await client.post(
-                        url,
-                        json=payload,
-                        headers=headers,
-                        follow_redirects=False,
-                        timeout=self.http_timeout,
-                    )
-            else:
-                async with self.async_client as client:
-                    response = await client.get(
-                        url,
-                        params=payload,
-                        headers=headers,
-                        follow_redirects=False,
-                        timeout=self.http_timeout,
-                    )
-            _LOGGER.debug(
-                "RESPONSE %s - CODE: %s DATA: %s",
-                url,
-                response.status_code,
-                response.text,
-            )
-        except httpx.TransportError as e:
-            raise AguaIOTConnectionError(f"Connection error to {url}: {e}")
-
+        # Keep job IDs and arbitrary URL data out of diagnostics.
+        candidate = "/" + url.removeprefix(self.api_url).lstrip("/").split("/", 1)[0]
+        operation = candidate if candidate in _API_OPERATIONS else "API request"
+        sent_token = self.token
+        response = await self._authenticated_request(method, url, payload, operation)
         if response.status_code == 401:
-            await self.do_refresh_token()
-            return await self.handle_webcall(method, url, payload)
-        elif response.status_code != 200:
-            _LOGGER.error(
-                "Webcall failed. Code: %s, Response: %s",
-                response.status_code,
-                response.text,
+            async with self._auth_lock:
+                if self.token == sent_token:
+                    await self.do_refresh_token()
+            response = await self._authenticated_request(
+                method, url, payload, operation
             )
+            if response.status_code == 401:
+                raise AguaIOTUnauthorized("Cloud request rejected the new credentials.")
+        if response.status_code != 200:
+            _LOGGER.error("Cloud %s failed (HTTP %s).", operation, response.status_code)
             return False
 
-        return response.json()
+        return self._json_object(response, operation)
 
     async def _fetch_device_registers_mapping(self, device):
         """Fetch registers map for a device."""
@@ -374,60 +357,54 @@ class aguaiot:
         }
 
         res_req = await self.handle_webcall("POST", url, payload)
-        if res_req is False:
-            raise AguaIOTError("Error while making device buffer read request.")
+        request_id = res_req.get("idRequest") if isinstance(res_req, dict) else None
+        if not isinstance(request_id, str) or not request_id:
+            raise AguaIOTUpdateError("Error while making device buffer read request.")
 
-        async def buffer_read_loop(id_request):
-            url = self.api_url + API_PATH_DEVICE_JOB_STATUS + id_request
+        async def buffer_read_loop():
+            job_url = (
+                self.api_url + API_PATH_DEVICE_JOB_STATUS + quote(request_id, safe="")
+            )
             sleep_secs = 1
-            attempts = 1
 
             while True:
                 await asyncio.sleep(sleep_secs)
-
-                _LOGGER.debug("BUFFER READ (%s) ATTEMPT %s", id_request, attempts)
-                res_get = await self.handle_webcall("GET", url, {})
-                _LOGGER.debug(
-                    "BUFFER READ (%s) STATUS: %s",
-                    id_request,
-                    res_get.get("jobAnswerStatus"),
-                )
-                if res_get.get("jobAnswerStatus") != "waiting":
-                    return res_get
+                _LOGGER.debug("Polling cloud device buffer, attempt %s.", sleep_secs)
+                result = await self.handle_webcall("GET", job_url, {})
+                if not isinstance(result, dict):
+                    raise AguaIOTUpdateError(
+                        "Error while reading device buffer response."
+                    )
+                if result.get("jobAnswerStatus") != "waiting":
+                    return result
 
                 sleep_secs += 1
-                attempts += 1
 
         try:
-            res = await asyncio.wait_for(
-                buffer_read_loop(res_req["idRequest"]),
-                self.buffer_read_timeout,
-            )
+            res = await asyncio.wait_for(buffer_read_loop(), self.buffer_read_timeout)
         except TimeoutError:
             raise AguaIOTUpdateError(
                 f"Timeout on waiting device buffer read to complete within {self.buffer_read_timeout} seconds."
-            )
+            ) from None
 
-        if not res:
-            raise AguaIOTUpdateError("Error while reading device buffer response.")
+        if res.get("jobAnswerStatus") != "completed":
+            raise AguaIOTUpdateError("Unexpected status while reading device buffer.")
 
-        if res.get("jobAnswerStatus") == "completed":
-            current_i = 0
-            information_dict = {}
-            try:
-                for item in res["jobAnswerData"]["Items"]:
-                    information_dict.update(
-                        {item: res["jobAnswerData"]["Values"][current_i]}
-                    )
-                    current_i = current_i + 1
-            except KeyError:
-                raise AguaIOTUpdateError("Error in data received from device.")
-
-            return information_dict
-
-        raise AguaIOTUpdateError(
-            f"Received unexpected 'jobAnswerStatus' while reading buffers: {res.get('jobAnswerStatus')}"
-        )
+        try:
+            data = res["jobAnswerData"]
+            items, values = data["Items"], data["Values"]
+            if not isinstance(items, list) or not items or not isinstance(values, list):
+                raise TypeError
+            readings = {}
+            for offset, value in zip(items, values, strict=True):
+                if type(offset) not in (int, str) or type(value) not in (int, str):
+                    raise TypeError
+                readings[int(offset)] = int(value)
+            return readings
+        except (KeyError, TypeError, ValueError):
+            raise AguaIOTUpdateError(
+                "Invalid data in device buffer response."
+            ) from None
 
     async def _request_writing(self, device, items):
         """Write raw register values for a device."""
@@ -522,6 +499,9 @@ class Device:
         self.__register_dict = {}
         self.__register_aliases = None
         self.__mac = mac or self.__device_info.get("mac")
+        self.last_successful_update: datetime | None = None
+        self.last_update_error = "none"
+        self._consecutive_update_failures = 0
 
     async def update_mapping(self):
         self.__register_map_dict = await self.__aguaiot._fetch_device_registers_mapping(
@@ -530,8 +510,36 @@ class Device:
         self.__register_aliases = None
 
     async def update(self):
-        raw_data = await self.__aguaiot._fetch_device_information(self)
-        self.apply_raw_data(raw_data)
+        try:
+            raw_data = await self.__aguaiot._fetch_device_information(self)
+            registers = self.__build_register_dict(raw_data)
+            if not any(
+                register.get("value_raw") is not None for register in registers.values()
+            ):
+                raise AguaIOTUpdateError(
+                    "No readable register values returned for the stove."
+                )
+        except AguaIOTError as err:
+            self._consecutive_update_failures += 1
+            if isinstance(err, AguaIOTUnauthorized):
+                self.last_update_error = "authentication"
+            elif isinstance(err, AguaIOTConnectionError):
+                self.last_update_error = "connection"
+            else:
+                self.last_update_error = "update"
+            raise
+
+        self.__register_dict = registers
+        self.last_successful_update = datetime.now(UTC)
+        self.last_update_error = "none"
+        self._consecutive_update_failures = 0
+
+    def is_available(self, failure_threshold: int) -> bool:
+        """Keep previously read values through temporary stove failures."""
+        return self._consecutive_update_failures == 0 or (
+            self.last_successful_update is not None
+            and self._consecutive_update_failures < failure_threshold
+        )
 
     def apply_raw_data(self, raw_data):
         """Build the register values from a raw buffer read."""
@@ -896,11 +904,12 @@ async def update_devices(devices, delay=0):
             await asyncio.sleep(delay)
         try:
             await dev.update()
-        except AguaIOTError as e:
-            _LOGGER.error("Failed to update device '%s': %s", dev.name, e)
-            errors.append(e)
+        except AguaIOTUnauthorized:
+            # Cloud credentials belong to the entire account.
+            raise
+        except AguaIOTError as err:
+            _LOGGER.debug("Could not update a stove (%s)", type(err).__name__)
+            errors.append(err)
 
     if errors and len(errors) == len(devices):
-        raise AguaIOTUpdateError(
-            "Failed to update all devices: " + ", ".join(str(error) for error in errors)
-        )
+        raise AguaIOTUpdateError("Failed to update all devices") from errors[0]

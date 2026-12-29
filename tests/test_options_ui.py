@@ -64,7 +64,10 @@ def test_options_work_before_runtime_setup(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_global_mqtt_settings_preserve_password_and_other_options(monkeypatch):
+@pytest.mark.parametrize("hostname", ["old.example", "new.example"])
+async def test_mqtt_settings_keep_credentials_only_for_the_same_broker(
+    monkeypatch, hostname
+):
     options = flow.AguaIOTOptionsFlowHandler()
     entry = MagicMock(
         options={
@@ -73,6 +76,7 @@ async def test_global_mqtt_settings_preserve_password_and_other_options(monkeypa
             "mqtt_settings": {
                 "hostname": "old.example",
                 "port": 1883,
+                "username": "client",
                 "password": "test-only-secret",
             },
         },
@@ -84,18 +88,52 @@ async def test_global_mqtt_settings_preserve_password_and_other_options(monkeypa
     monkeypatch.setattr(options, "_build_client", lambda *_args: client)
     shown = await options.async_step_user({"connection_mode": "connection_local_mqtt"})
     assert shown["step_id"] == "mqtt_settings"
-    assert "test-only-secret" not in str(shown)
+    assert "password" not in shown["data_schema"]({})
     result = await options.async_step_mqtt_settings(
-        {
-            "hostname": "broker.example",
-            "port": 1883,
-            "username": "client",
-        }
+        {"hostname": hostname, "port": 1883, "username": "client"}
     )
     assert result["data"]["connection_mode"] == "connection_local_mqtt"
     assert result["data"]["language"] == "DEU"
-    assert result["data"]["mqtt_settings"]["hostname"] == "broker.example"
-    assert result["data"]["mqtt_settings"]["password"] == "test-only-secret"
+    assert result["data"]["mqtt_settings"]["hostname"] == hostname
+    assert result["data"]["mqtt_settings"]["password"] == (
+        "test-only-secret" if hostname == "old.example" else ""
+    )
+
+
+@pytest.mark.asyncio
+async def test_mqtt_error_redisplays_broker_form_with_safe_values(monkeypatch):
+    options = flow.AguaIOTOptionsFlowHandler()
+    entry = MagicMock(options={"connection_mode": "connection_local_mqtt"})
+    monkeypatch.setattr(type(options), "config_entry", property(lambda _self: entry))
+    client = MagicMock(
+        connect=AsyncMock(
+            side_effect=flow.LocalMqttSetupError("mqtt_invalid_ca", "bad CA")
+        ),
+        close=AsyncMock(),
+    )
+    build = MagicMock(return_value=client)
+    monkeypatch.setattr(options, "_build_client", build)
+    await options.async_step_user(
+        {"connection_mode": "connection_local_mqtt", "language": "DEU"}
+    )
+    result = await options.async_step_mqtt_settings(
+        {
+            "hostname": "broker.example",
+            "port": 8883,
+            "password": "submitted-only-secret",
+            "tls": True,
+            "ca_cert": "/ssl/test-ca.pem",
+        }
+    )
+    assert result["step_id"] == "mqtt_settings"
+    assert result["errors"] == {"base": "mqtt_invalid_ca"}
+    defaults = result["data_schema"]({})
+    assert defaults["hostname"] == "broker.example"
+    assert defaults["tls"] is True
+    assert defaults["ca_cert"] == "/ssl/test-ca.pem"
+    assert "password" not in defaults
+    assert build.call_args.args[1]["language"] == "DEU"
+    client.close.assert_awaited_once()
 
 
 @pytest.mark.asyncio

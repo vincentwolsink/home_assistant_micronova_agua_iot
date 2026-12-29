@@ -16,6 +16,13 @@
           "endpoint": "App-Name/Marke"
         },
         "description": "Geben Sie die Agua IOT Parameter ein"
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Gib das neue Passwort für {name} ein.",
+        "data": {
+          "password": "Passwort"
+        }
       }
     }
   },
@@ -52,7 +59,9 @@
           "hostname": "MQTT-Host",
           "port": "Port",
           "username": "Benutzername",
-          "password": "Passwort"
+          "password": "Passwort",
+          "tls": "TLS verwenden",
+          "ca_cert": "Pfad zum CA-Zertifikat (optional)"
         }
       }
     },
@@ -62,7 +71,9 @@
       "unauthorized": "Anmeldung fehlgeschlagen, bitte überprüfen Sie die Anmeldedaten.",
       "unknown_error": "Unbekannter Fehler, bitte die Einstellung überprüfen.",
       "mqtt_unavailable": "Richte Home Assistant MQTT ein oder hinterlege einen MQTT-Endpunkt.",
-      "invalid_mac": "Die Cloud hat für einen Ofen keine WLAN-MAC-Adresse geliefert. Verbinde dich einmal über die Cloud, um die Daten zu aktualisieren."
+      "invalid_mac": "Die Cloud hat für einen Ofen keine WLAN-MAC-Adresse geliefert. Verbinde dich einmal über die Cloud, um die Daten zu aktualisieren.",
+      "mqtt_invalid_ca": "Das MQTT-CA-Zertifikat konnte nicht geladen werden.",
+      "mqtt_endpoint_connection_error": "Der konfigurierte MQTT-Broker ist nicht erreichbar."
     }
   },
   "selector": {
@@ -71,6 +82,31 @@
         "connection_cloud": "Cloud (Micronova API)",
         "connection_bluetooth": "Bluetooth (auto-detect)",
         "connection_local_mqtt": "Lokales MQTT (erweitert)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_successful_update": {
+        "name": "Letzte erfolgreiche Aktualisierung"
+      },
+      "connection_mode": {
+        "name": "Verbindungsart",
+        "state": {
+          "connection_cloud": "Cloud",
+          "connection_bluetooth": "Bluetooth",
+          "connection_local_mqtt": "Lokales MQTT",
+          "connection_fixture": "Testdaten"
+        }
+      },
+      "last_update_error": {
+        "name": "Letzter Aktualisierungsfehler",
+        "state": {
+          "none": "Keiner",
+          "authentication": "Anmeldung",
+          "connection": "Verbindung",
+          "update": "Aktualisierung"
+        }
       }
     }
   }

@@ -14,23 +14,40 @@ TO_REDACT = {
     "reg_code",
     "security_code",
     "assistance_code",
+    "Security",
+    "Authorization",
+    "authorization",
+    "token",
+    "access_token",
+    "refresh_token",
+    "device_info",
+    "id",
+    "id_device",
+    "entry_id",
+    "unique_id",
+    "uuid",
+    "product_serial",
+    "mac",
+    "name",
+    "title",
 }
 
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, config_entry: ConfigEntry
 ) -> dict[str, Any]:
-    """Return diagnostics for a config entry."""
+    """Export technical register data without device identity or credentials."""
     coordinator = config_entry.runtime_data
-    agua = coordinator.agua
-
-    devices = {}
-    for device in agua.devices:
-        devices[device.name] = {}
-        for reg in device.registers:
-            devices[device.name][reg] = device.get_register(reg)
-
-    return {
-        "entry": async_redact_data(config_entry.as_dict(), TO_REDACT),
-        "devices": devices,
+    devices = {
+        f"stove_{index}": {
+            register: device.get_register(register) for register in device.registers
+        }
+        for index, device in enumerate(coordinator.agua.devices, start=1)
     }
+    return async_redact_data(
+        {
+            "entry": config_entry.as_dict(),
+            "devices": devices,
+        },
+        TO_REDACT,
+    )

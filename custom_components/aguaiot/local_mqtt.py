@@ -15,19 +15,20 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.importlib import async_import_module
 
 from .aguaiot import (
+    READING_ERROR_VALUE,
     AguaIOTConnectionError,
     AguaIOTError,
     Device,
     aguaiot,
     update_devices,
 )
+from .bootstrap import restore_cached_device
 from .eeprom import (
     EEPROM_OFFSET_THRESHOLD,
     clean_mac,
     reserve_device_write,
 )
-from .mqtt_endpoint import MqttEndpoint
-from .register_overrides import apply_register_overrides
+from .mqtt_endpoint import MqttEndpoint, MqttInvalidCaError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -99,7 +100,7 @@ class LocalMqttAguaIOT:
         self._unsubscribe_connection = None
         self._mqtt = None
         self._owns_mqtt = False
-        self._read_generation = 0
+        self._latest_readings: dict[int, int] = {}
         self._device_mac: str | None = None
         self._security_code: str | None = None
         self._register_values: dict[int, int] = {}
@@ -155,37 +156,17 @@ class LocalMqttAguaIOT:
 
     def _load_cached_devices(self, cached_devices: list[dict[str, Any]]) -> None:
         """Restore devices from persisted bootstrap cache."""
-        self.devices = []
-        for entry in cached_devices:
-            reg_map = apply_register_overrides(
-                entry["id_registers_map"],
-                entry.get("register_map") or entry.get("registers"),
-            )
-            self._seed_register_cache_from_map(reg_map)
-            dev = Device(
-                entry["id"],
-                entry["id_device"],
-                entry["id_product"],
-                entry["product_serial"],
-                entry["name"],
-                entry.get("is_online", True),
-                entry.get("name_product", "Pellet Stove"),
-                entry["id_registers_map"],
-                self,
-                device_info=entry.get("device_info"),
-                register_map=reg_map,
-                mac=entry.get("mac"),
-            )
-            self.devices.append(dev)
-
+        self.devices = [
+            restore_cached_device(self, entry, allow_legacy_mqtt=True)
+            for entry in cached_devices
+        ]
+        for device in self.devices:
+            self._seed_register_cache_from_map(device.export_register_map())
             if not self._device_mac:
-                self._device_mac = clean_mac(dev.wifi_mac)
-
+                self._device_mac = clean_mac(device.wifi_mac)
             if not self._security_code:
-                dev_info = entry.get("device_info") or {}
-                self._security_code = dev_info.get("reg_code") or dev_info.get(
-                    "security_code"
-                )
+                info = device.device_info_data
+                self._security_code = info.get("reg_code") or info.get("security_code")
 
     async def _bootstrap_from_cloud(self) -> None:
         """Fetch device metadata and register mappings once via the cloud API."""
@@ -205,40 +186,14 @@ class LocalMqttAguaIOT:
             http_timeout=self.http_timeout,
             buffer_read_timeout=self.buffer_read_timeout,
         )
-        await cloud.connect()
-
-        self.devices = []
-        for dev in cloud.devices:
-            reg_map = apply_register_overrides(
-                dev.id_registers_map, dev.export_register_map()
+        try:
+            await cloud.connect()
+            self._load_cached_devices(
+                [device.export_cache() for device in cloud.devices]
             )
-            self._seed_register_cache_from_map(reg_map)
-            self.devices.append(
-                Device(
-                    dev.id,
-                    dev.id_device,
-                    dev.id_product,
-                    dev.product_serial,
-                    dev.name,
-                    dev.is_online,
-                    dev.name_product,
-                    dev.id_registers_map,
-                    self,
-                    device_info=dev.device_info_data,
-                    register_map=reg_map,
-                    mac=dev.wifi_mac,
-                )
-            )
+        finally:
+            await cloud.close()
         self._cache_dirty = True
-
-        for dev in self.devices:
-            if not self._device_mac:
-                self._device_mac = clean_mac(dev.wifi_mac)
-            if not self._security_code:
-                dev_info = dev.device_info_data or {}
-                self._security_code = dev_info.get("reg_code") or dev_info.get(
-                    "security_code"
-                )
 
     async def _fetch_device_registers_mapping(self, device: Device) -> dict[str, Any]:
         """Return the cached registers map."""
@@ -272,7 +227,7 @@ class LocalMqttAguaIOT:
             # A stove may already be connected when HA starts.
             if self._device_mac and self._security_code:
                 await self._authenticate()
-        except LocalMqttSetupError:
+        except (LocalMqttSetupError, asyncio.CancelledError):
             await self.close()
             raise
         except (
@@ -345,9 +300,21 @@ class LocalMqttAguaIOT:
                 info,
                 self._on_mqtt_reconnect,
                 on_disconnect=self._on_mqtt_disconnect,
+                tls=settings.get("tls", False),
+                ca_cert=settings.get("ca_cert") or None,
             )
             self._owns_mqtt = True
-            await self._mqtt.start()
+            try:
+                await self._mqtt.start()
+            except MqttInvalidCaError as err:
+                raise LocalMqttSetupError(
+                    "mqtt_invalid_ca", "Cannot load the MQTT broker CA certificate."
+                ) from err
+            except HomeAssistantError as err:
+                raise LocalMqttSetupError(
+                    "mqtt_endpoint_connection_error",
+                    "Cannot connect to the configured MQTT broker.",
+                ) from err
         else:
             mqtt = await async_import_module(self.hass, "homeassistant.components.mqtt")
 
@@ -362,26 +329,22 @@ class LocalMqttAguaIOT:
             )
         # Firmware variants publish responses on either of these stove topics.
         subscriptions = []
-        try:
-            for topic in (
-                f"navel/{self._device_mac}",
-                f"master/responses/navel/{self._device_mac}",
-            ):
-                subscriptions.append(
-                    await self._mqtt.async_subscribe(
-                        self.hass, topic, self._message_received, qos=0
-                    )
-                )
-        except (HomeAssistantError, OSError, RuntimeError, ValueError):
-            for unsubscribe in subscriptions:
-                unsubscribe()
-            raise
 
         def unsubscribe_all():
             for unsubscribe in subscriptions:
                 unsubscribe()
 
+        # Keep partially established subscriptions reachable during setup cleanup.
         self._unsubscribe = unsubscribe_all
+        for topic in (
+            f"navel/{self._device_mac}",
+            f"master/responses/navel/{self._device_mac}",
+        ):
+            subscriptions.append(
+                await self._mqtt.async_subscribe(
+                    self.hass, topic, self._message_received, qos=0
+                )
+            )
 
     async def fetch_device_information(self) -> None:
         """Fetch information for all devices."""
@@ -432,7 +395,6 @@ class LocalMqttAguaIOT:
         if self._unsubscribe is None or not self._mqtt.is_connected(self.hass):
             raise AguaIOTConnectionError("Home Assistant MQTT is not connected.")
 
-        generation = self._read_generation
         try:
             await self._fetch_device_information(self.devices[0])
         except AguaIOTConnectionError as err:
@@ -440,12 +402,6 @@ class LocalMqttAguaIOT:
                 "stove_not_responding",
                 "No live reading received from the stove. Check its network connection.",
             ) from err
-        if self._read_generation == generation:
-            raise LocalMqttSetupError(
-                "stove_not_responding",
-                "No live reading received from the stove. Check its IP, the vendor hostname "
-                "redirect, and the MQTT connection.",
-            )
         return {"device_mac": self._device_mac}
 
     def _collect_readable_offsets(self, device: Device) -> list[int]:
@@ -496,6 +452,7 @@ class LocalMqttAguaIOT:
         word_offsets = self._collect_word_offsets(device)
 
         self._response_event.clear()
+        self._latest_readings.clear()
         masks = [65535] * len(target_offsets)
         query = {
             "mi": str(uuid.uuid4()),
@@ -529,6 +486,12 @@ class LocalMqttAguaIOT:
         except (OSError, RuntimeError, AguaIOTError) as err:
             raise AguaIOTConnectionError("Could not read stove registers.") from err
 
+        if not any(
+            offset in self._latest_readings
+            and self._latest_readings[offset] != READING_ERROR_VALUE
+            for offset in target_offsets
+        ):
+            raise AguaIOTConnectionError("No live reading received from the stove.")
         return copy.deepcopy(self._register_values)
 
     async def _backup_eeprom_locked(self, device: Device) -> None:
@@ -800,7 +763,7 @@ class LocalMqttAguaIOT:
             except (TypeError, ValueError, OverflowError):
                 return
             self._register_values.update(readings)
-            self._read_generation += 1
+            self._latest_readings = readings
             self._response_event.set()
             if (
                 self._pending_backup_items is not None

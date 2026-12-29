@@ -8,6 +8,7 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import aiomqtt
 import pytest
 
 from tests.helpers import load_component_module
@@ -66,9 +67,7 @@ def make_dummy_cached_devices():
     ]
 
 
-def make_test_instance(
-    cached_devices=None,
-):
+def make_test_instance(cached_devices=None, *, mqtt_settings=None):
     """Create a LocalMqttAguaIOT test instance with dummy credentials."""
     hass = MagicMock()
     return LocalMqttAguaIOT(
@@ -79,6 +78,7 @@ def make_test_instance(
         password="secret_password",
         unique_id="uuid-test-1234",
         cached_devices=cached_devices,
+        mqtt_settings=mqtt_settings,
     )
 
 
@@ -108,6 +108,33 @@ class TestLocalMqttBasics:
         assert client._security_code == "98765432"
         # Seeded from value_raw in register_map
         assert client._register_values[32893] == 22
+
+    def test_load_legacy_mqtt_cache(self):
+        cached = make_dummy_cached_devices()
+        record = cached[0]
+        record["registers"] = record.pop("register_map")
+        del record["is_online"], record["name_product"]
+        client = make_test_instance(cached_devices=cached)
+        client._load_cached_devices(cached)
+
+        device = client.devices[0]
+        assert device.is_online
+        assert device.name_product == "Pellet Stove"
+        assert client._register_values[32893] == 22
+
+    def test_cached_device_owns_nested_metadata(self):
+        cached = make_dummy_cached_devices()
+        info = cached[0]["device_info"]
+        info["eeprom_backup"] = {"values": {"32768": 22}}
+
+        client = make_test_instance(cached_devices=cached)
+        client._load_cached_devices(cached)
+        client.devices[0].device_info_data["eeprom_backup"]["values"]["32768"] = 23
+
+        assert info["eeprom_backup"]["values"]["32768"] == 22
+        assert client.export_bootstrap_cache()[0]["device_info"]["eeprom_backup"] == {
+            "values": {"32768": 23}
+        }
 
     def test_collect_readable_offsets_includes_setpoints_excludes_chrono(self):
         cached = make_dummy_cached_devices()
@@ -216,6 +243,64 @@ class TestLocalMqttProtocolFlow:
             await client.connect()
         mqtt_api.unsubscribes[0].assert_called_once()
         assert client._unsubscribe is None
+
+    @pytest.mark.asyncio
+    async def test_cancelled_subscription_cleans_up(self, mqtt_api):
+        second_subscription = asyncio.Event()
+
+        async def subscribe(_hass, topic, *_args, **_kwargs):
+            if topic.startswith("navel/"):
+                return mqtt_api.unsubscribes[0]
+            second_subscription.set()
+            await asyncio.Future()
+
+        mqtt_api.async_subscribe.side_effect = subscribe
+        client = make_test_instance(cached_devices=make_dummy_cached_devices())
+        connect = asyncio.create_task(client.connect())
+        try:
+            async with asyncio.timeout(1):
+                await second_subscription.wait()
+        finally:
+            connect.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await connect
+        mqtt_api.unsubscribes[0].assert_called_once()
+        mqtt_api.async_subscribe_connection_status.return_value.assert_called_once()
+        assert client._unsubscribe is None
+
+    @pytest.mark.asyncio
+    async def test_endpoint_tls_error_is_actionable(self, tmp_path):
+        client = make_test_instance(
+            cached_devices=make_dummy_cached_devices(),
+            mqtt_settings={
+                "hostname": "broker.example",
+                "port": 8883,
+                "tls": True,
+                "ca_cert": str(tmp_path / "missing-ca.pem"),
+            },
+        )
+
+        with pytest.raises(local_mqtt_module.LocalMqttSetupError) as error:
+            await client.connect()
+
+        assert error.value.key == "mqtt_invalid_ca"
+        assert not client._owns_mqtt
+
+    @pytest.mark.asyncio
+    async def test_endpoint_connection_failure_is_actionable(self, monkeypatch):
+        raw_client = MagicMock()
+        raw_client.__aenter__.side_effect = aiomqtt.MqttError("cannot connect")
+        monkeypatch.setattr(aiomqtt, "Client", MagicMock(return_value=raw_client))
+        client = make_test_instance(
+            cached_devices=make_dummy_cached_devices(),
+            mqtt_settings={"hostname": "broker.example", "port": 1883},
+        )
+
+        with pytest.raises(local_mqtt_module.LocalMqttSetupError) as error:
+            await client.connect()
+
+        assert error.value.key == "mqtt_endpoint_connection_error"
+        assert not client._owns_mqtt
 
     @pytest.mark.asyncio
     async def test_stove_handshake_ping_and_reading(self, mqtt_api):
@@ -827,5 +912,39 @@ async def test_eeprom_backup_waits_for_identity_before_each_chunk(mqtt_api):
         assert len(identity_checks_before_chunk) == 16
         assert all(identity_checks_before_chunk)
         assert "eeprom_backup" in client.devices[0].device_info_data
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_failed_mqtt_register_reply_does_not_make_cached_data_fresh(mqtt_api):
+    client = make_test_instance(cached_devices=make_dummy_cached_devices())
+    await client.connect()
+    client._identity_ready.set()
+
+    async def read_only_one_register(_hass, _topic, _payload, **_kwargs):
+        await client._message_received(
+            message(
+                {
+                    "mt": "R",
+                    "pl": {"Cmd": "RequestReading", "Items": [1], "Values": [0x8000]},
+                }
+            )
+        )
+
+    mqtt_api.async_publish.side_effect = read_only_one_register
+    try:
+        # The cached setpoint is valid, but the only fresh value is an error word.
+        device = client.devices[0]
+        assert client._register_values[32893] == 22
+        with pytest.raises(
+            local_mqtt_module.AguaIOTConnectionError, match="No live reading"
+        ):
+            await device.update()
+        assert device.last_successful_update is None
+        with pytest.raises(
+            local_mqtt_module.LocalMqttSetupError, match="No live reading"
+        ):
+            await client.validate_local_connection()
     finally:
         await client.close()

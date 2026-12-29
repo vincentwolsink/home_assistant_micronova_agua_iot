@@ -1,7 +1,6 @@
 """Support for Agua IOT heating devices."""
 
 import dataclasses
-import logging
 import numbers
 import re
 
@@ -18,10 +17,6 @@ from homeassistant.const import (
 )
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-)
 from homeassistant.util import dt
 
 from .aguaiot import AguaIOTError
@@ -30,17 +25,15 @@ from .const import (
     CLIMATE_CANALIZATIONS,
     CONF_DEVICE_FIXES,
     CONF_FAN_MODES_FIX,
-    DOMAIN,
     MODE_PELLETS,
     MODE_WOOD,
     STATUS_IDLE,
     STATUS_OFF,
     WATER_VARIANTS,
 )
+from .entity import AguaIOTDeviceEntity
 from .entity_binding import setup_bound_entities
 from .registers import canonical_key
-
-_LOGGER = logging.getLogger(__name__)
 
 
 def _fan_mode_description(device, key):
@@ -207,17 +200,7 @@ def _canalization_descriptions(device, unread=None, only=None):
     return descriptions
 
 
-class AguaIOTClimateDevice(CoordinatorEntity, ClimateEntity):
-    @property
-    def device_info(self):
-        """Return the device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device.id_device)},
-            name=self._device.name,
-            manufacturer="Micronova",
-            model=self._device.name_product,
-        )
-
+class AguaIOTClimateDevice(AguaIOTDeviceEntity, ClimateEntity):
     @property
     def native_temperature_unit(self):
         """Return the unit of measurement."""
@@ -286,14 +269,12 @@ class AguaIOTClimateDevice(CoordinatorEntity, ClimateEntity):
 class AguaIOTAirDevice(AguaIOTClimateDevice):
     """Representation of an Agua IOT heating device."""
 
-    _attr_has_entity_name = True
     _attr_name = None
 
     def __init__(self, coordinator, device):
         """Initialize the thermostat."""
-        super().__init__(coordinator)
+        super().__init__(coordinator, device)
         self._enable_turn_on_off_backwards_compatibility = False
-        self._device = device
         self._hybrid = "power_wood_set" in device.registers
 
     @property
@@ -493,15 +474,13 @@ class AguaIOTAirDevice(AguaIOTClimateDevice):
 class AguaIOTWaterDevice(AguaIOTClimateDevice):
     """Representation of an Agua IOT heating device."""
 
-    _attr_has_entity_name = True
     _attr_name = "Water"
     _attr_icon = "mdi:water"
 
     def __init__(self, coordinator, device, parent):
         """Initialize the thermostat."""
-        super().__init__(coordinator)
+        super().__init__(coordinator, device)
         self._enable_turn_on_off_backwards_compatibility = False
-        self._device = device
         self._parent = parent
 
     @property
@@ -615,14 +594,11 @@ class AguaIOTWaterDevice(AguaIOTClimateDevice):
 class AguaIOTCanalizationDevice(AguaIOTClimateDevice):
     """Canalization device"""
 
-    _attr_has_entity_name = True
-
     def __init__(
         self, coordinator, device, description, parent, fan_modes_fix: bool = False
     ):
-        super().__init__(coordinator)
+        super().__init__(coordinator, device)
         self._enable_turn_on_off_backwards_compatibility = False
-        self._device = device
         self._parent = parent
         self._fan_modes_fix = fan_modes_fix
         self.entity_description = description

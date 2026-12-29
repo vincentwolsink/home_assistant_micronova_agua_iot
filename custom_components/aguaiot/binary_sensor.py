@@ -1,10 +1,7 @@
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-)
 
-from .const import BINARY_SENSORS, DOMAIN
+from .const import BINARY_SENSORS
+from .entity import AguaIOTRegisterEntity
 from .entity_binding import setup_bound_entities
 from .registers import DescriptionBinder
 
@@ -32,26 +29,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     setup_bound_entities(config_entry, coordinator, async_add_entities, binders)
 
 
-class AguaIOTHeatingBinarySensor(CoordinatorEntity, BinarySensorEntity):
+class AguaIOTHeatingBinarySensor(AguaIOTRegisterEntity, BinarySensorEntity):
     """Binary sensor entity"""
-
-    _attr_has_entity_name = True
-
-    def __init__(self, coordinator, device, description):
-        """Initialize the thermostat."""
-        super().__init__(coordinator)
-        self._device = device
-        self.entity_description = description
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return f"{self._device.id_device}_{self.entity_description.key}"
-
-    @property
-    def name(self):
-        """Return the name of the device, if any."""
-        return self.entity_description.name
 
     @property
     def icon(self):
@@ -59,16 +38,6 @@ class AguaIOTHeatingBinarySensor(CoordinatorEntity, BinarySensorEntity):
             return self.entity_description.icon_on or self.entity_description.icon
         else:
             return self.entity_description.icon
-
-    @property
-    def device_info(self):
-        """Return the device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device.id_device)},
-            name=self._device.name,
-            manufacturer="Micronova",
-            model=self._device.name_product,
-        )
 
     @property
     def is_on(self):

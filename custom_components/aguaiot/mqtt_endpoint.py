@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import ssl
 import uuid
 from contextlib import suppress
 from types import SimpleNamespace
@@ -17,6 +18,10 @@ _LOGGER = logging.getLogger(__name__)
 RECONNECT_DELAY = 2
 
 
+class MqttInvalidCaError(HomeAssistantError):
+    """The configured broker CA certificate could not be loaded."""
+
+
 class MqttEndpoint:
     """Manage subscriptions and reconnects for an explicit MQTT endpoint."""
 
@@ -27,9 +32,14 @@ class MqttEndpoint:
         on_reconnect,
         *,
         on_disconnect=None,
+        tls: bool = False,
+        ca_cert: str | None = None,
     ):
         self.hass = hass
         self._info = connection_info
+        self._tls = tls
+        self._ca_cert = ca_cert
+        self._tls_context: ssl.SSLContext | None = None
         self._on_reconnect = on_reconnect
         self._on_disconnect = on_disconnect
         self._client = None
@@ -39,10 +49,23 @@ class MqttEndpoint:
         self._identifier = f"navel-user-{uuid.uuid4().hex}"
 
     async def _connect(self):
-        client = aiomqtt.Client(**self._info, identifier=self._identifier)
+        client = aiomqtt.Client(
+            **self._info, identifier=self._identifier, tls_context=self._tls_context
+        )
+        # aiomqtt starts Paho's blocking connect in an executor. Let it finish
+        # before closing, otherwise the worker can create a socket after cleanup.
+        connecting = asyncio.create_task(client.__aenter__())
         try:
-            await client.__aenter__()
+            await asyncio.shield(connecting)
+        except asyncio.CancelledError:
+            with suppress(aiomqtt.MqttError):
+                await connecting
+            with suppress(aiomqtt.MqttError):
+                await client.__aexit__(None, None, None)
+            raise
         except aiomqtt.MqttError as err:
+            with suppress(aiomqtt.MqttError):
+                await client.__aexit__(None, None, None)
             raise HomeAssistantError(
                 "Cannot connect to the optional MQTT endpoint"
             ) from err
@@ -50,6 +73,15 @@ class MqttEndpoint:
         return client
 
     async def start(self):
+        if self._tls:
+            try:
+                self._tls_context = await asyncio.to_thread(
+                    ssl.create_default_context, cafile=self._ca_cert
+                )
+            except (OSError, ValueError) as err:
+                raise MqttInvalidCaError(
+                    "Cannot load the configured MQTT CA certificate"
+                ) from err
         client = await self._connect()
         self._reader_task = asyncio.create_task(self._listen(client))
 
@@ -62,6 +94,9 @@ class MqttEndpoint:
         self._callbacks[topic] = callback
         try:
             await self._client.subscribe(topic, qos=qos)
+        except asyncio.CancelledError:
+            self._callbacks.pop(topic, None)
+            raise
         except aiomqtt.MqttError as err:
             self._callbacks.pop(topic, None)
             raise HomeAssistantError("Cannot subscribe to the MQTT endpoint") from err

@@ -1,18 +1,11 @@
-import logging
-
 from homeassistant.components.number import NumberEntity
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-)
 
 from .aguaiot import AguaIOTError
-from .const import DOMAIN, NUMBERS
+from .const import NUMBERS
+from .entity import AguaIOTRegisterEntity
 from .entity_binding import setup_bound_entities
 from .registers import DescriptionBinder
-
-_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
@@ -42,36 +35,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     setup_bound_entities(config_entry, coordinator, async_add_entities, binders)
 
 
-class AguaIOTHeatingNumber(CoordinatorEntity, NumberEntity):
+class AguaIOTHeatingNumber(AguaIOTRegisterEntity, NumberEntity):
     """Number entity"""
-
-    _attr_has_entity_name = True
-
-    def __init__(self, coordinator, device, description):
-        """Initialize the thermostat."""
-        super().__init__(coordinator)
-        self._device = device
-        self.entity_description = description
-
-    @property
-    def unique_id(self):
-        """Return a unique ID."""
-        return f"{self._device.id_device}_{self.entity_description.key}"
-
-    @property
-    def name(self):
-        """Return the name of the device, if any."""
-        return self.entity_description.name
-
-    @property
-    def device_info(self):
-        """Return the device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device.id_device)},
-            name=self._device.name,
-            manufacturer="Micronova",
-            model=self._device.name_product,
-        )
 
     @property
     def native_value(self):

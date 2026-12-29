@@ -1,21 +1,32 @@
 {
   "config": {
     "abort": {
-      "already_configured": "Equipamento já configurado"
+      "already_configured": "Equipamento já configurado",
+      "device_already_configured": "Equipamento já configurado"
     },
     "error": {
       "cannot_connect": "Falha na ligação",
       "invalid_auth": "Falha na Autenticação ",
-      "unknown": "Erro desconhecido"
+      "unknown": "Erro desconhecido",
+      "unauthorized": "Falha na Autenticação",
+      "connection_error": "Falha na ligação",
+      "unknown_error": "Erro desconhecido"
     },
     "step": {
       "user": {
         "data": {
           "email": "Email",
           "password": "Senha",
-          "endpoint": "App nome/marca"
+          "endpoint": "Nome da aplicação ou marca"
         },
         "description": "Preencher com os parametros de Agua IOT"
+      },
+      "reauth_confirm": {
+        "title": "Iniciar sessão novamente",
+        "description": "Introduza a nova palavra-passe de {name}.",
+        "data": {
+          "password": "Palavra-passe"
+        }
       }
     }
   },
@@ -52,7 +63,9 @@
           "hostname": "Servidor MQTT",
           "port": "Porta",
           "username": "Utilizador",
-          "password": "Palavra-passe"
+          "password": "Palavra-passe",
+          "tls": "Usar TLS",
+          "ca_cert": "Caminho do certificado CA (opcional)"
         }
       }
     },
@@ -62,7 +75,9 @@
       "unauthorized": "Falha na autenticação. Verifique as credenciais.",
       "unknown_error": "Erro desconhecido. Verifique a configuração.",
       "mqtt_unavailable": "Configure o Home Assistant MQTT ou introduza um servidor MQTT.",
-      "invalid_mac": "A cloud não forneceu um endereço MAC Wi-Fi para uma salamandra. Ligue-se uma vez à cloud para atualizar os dados."
+      "invalid_mac": "A cloud não forneceu um endereço MAC Wi-Fi para uma salamandra. Ligue-se uma vez à cloud para atualizar os dados.",
+      "mqtt_invalid_ca": "Não foi possível carregar o certificado CA MQTT.",
+      "mqtt_endpoint_connection_error": "Não foi possível ligar ao broker MQTT configurado."
     }
   },
   "selector": {
@@ -71,6 +86,31 @@
         "connection_cloud": "Cloud (Micronova API)",
         "connection_bluetooth": "Bluetooth (auto-detect)",
         "connection_local_mqtt": "MQTT local (avançado)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_successful_update": {
+        "name": "Última atualização bem-sucedida"
+      },
+      "connection_mode": {
+        "name": "Modo de ligação",
+        "state": {
+          "connection_cloud": "Cloud",
+          "connection_bluetooth": "Bluetooth",
+          "connection_local_mqtt": "MQTT local",
+          "connection_fixture": "Dados de teste"
+        }
+      },
+      "last_update_error": {
+        "name": "Último erro de atualização",
+        "state": {
+          "none": "Nenhum",
+          "authentication": "Autenticação",
+          "connection": "Ligação",
+          "update": "Atualização"
+        }
       }
     }
   }

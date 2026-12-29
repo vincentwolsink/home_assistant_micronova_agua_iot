@@ -61,6 +61,13 @@ Or folow these steps:
 1. Install the plugin via Marketplace: Micronova Agua IOT
 2. Add the integration through the home assistant configuration flow
 
+## Connection and diagnostics
+
+Each stove reports its connection mode, last successful update, and last update error.
+An individual stove becomes unavailable after the configured number of consecutive failed updates.
+Other stoves on the same account keep updating. When the cloud rejects the account credentials,
+Home Assistant offers a sign-in prompt for the existing integration entry.
+
 ## EEPROM protection
 
 Some stove settings are stored in EEPROM memory, which has a limited number of write cycles. Repeatedly writing those settings can eventually wear out the controller's memory. To reduce that risk, the integration limits how many EEPROM write commands it sends to each stove per day. This applies to cloud, Bluetooth, and local MQTT alike.
