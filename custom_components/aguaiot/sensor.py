@@ -11,7 +11,6 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
-from homeassistant.util import dt
 
 from .const import CLOCK_REGISTERS, DOMAIN, SENSORS
 from .entity_binding import setup_bound_entities
@@ -167,14 +166,15 @@ class AguaIOTEepromWritesSensor(CoordinatorEntity, SensorEntity):
 class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
     """Date and time of the stove clock, read from the clock registers.
 
-    The stove has no time zone; its clock is read as local time of Home
-    Assistant, the same time the Sync Clock button writes.
+    Reported as text, because Home Assistant shows a timestamp sensor as
+    relative time ("In 1 minute") instead of the time of the stove.
     """
 
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:clock-outline"
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    # The state changes every minute, which adds a lot of history
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator, device):
         super().__init__(coordinator)
@@ -203,9 +203,7 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
             hour, minute, day, month, year = (
                 int(self._device.get_register_value(key)) for key in CLOCK_REGISTERS
             )
-            return datetime(
-                year, month, day, hour, minute, tzinfo=dt.get_default_time_zone()
-            )
+            return datetime(year, month, day, hour, minute).strftime("%Y-%m-%d %H:%M")
         except (TypeError, ValueError):
             # A register is unread or does not hold a valid date and time
             return None

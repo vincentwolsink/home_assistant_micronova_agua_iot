@@ -1,8 +1,6 @@
 """Test the sensor that reads the stove clock."""
 
-from datetime import datetime
-from unittest.mock import MagicMock, patch
-from zoneinfo import ZoneInfo
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -14,8 +12,6 @@ pytest.importorskip(
 
 const = load_component_module("const")
 sensor = load_component_module("sensor")
-
-TZ = ZoneInfo("Europe/Zurich")
 
 
 def register_map(hour=13, minute=45, day=14, month=11, year=2026):
@@ -47,17 +43,12 @@ def make_sensor(aguaiot_mock, **values):
     return sensor.AguaIOTClockSensor(coordinator, device)
 
 
-@pytest.fixture(autouse=True)
-def zurich():
-    with patch.object(sensor.dt, "get_default_time_zone", return_value=TZ):
-        yield
-
-
 def test_value_is_stove_time(aguaiot_mock):
     entity = make_sensor(aguaiot_mock)
 
-    assert entity.native_value == datetime(2026, 11, 14, 13, 45, tzinfo=TZ)
+    assert entity.native_value == "2026-11-14 13:45"
     assert entity.entity_category == const.EntityCategory.DIAGNOSTIC
+    assert entity.entity_registry_enabled_default is False
     assert entity.unique_id == f"{entity._device.id_device}_stove_clock"
 
 
@@ -65,11 +56,11 @@ def test_value_is_stove_time(aguaiot_mock):
     ("fixture", "expected"),
     [
         # Clock registers with is_hex: 20:53 is stored as 0x20 and 0x53.
-        ("app-o-bien", datetime(2026, 1, 14, 20, 53, tzinfo=TZ)),
+        ("app-o-bien", "2026-01-14 20:53"),
         # Also a valid date without decoding, but the wrong one.
-        ("jollymec_ext_thermostat", datetime(2025, 2, 3, 14, 5, tzinfo=TZ)),
+        ("jollymec_ext_thermostat", "2025-02-03 14:05"),
         # Clock registers without is_hex.
-        ("nobis_fi", datetime(2025, 3, 29, 12, 7, tzinfo=TZ)),
+        ("nobis_fi", "2025-03-29 12:07"),
     ],
 )
 def test_value_of_fixture(aguaiot_mock, fixture_data, fixture, expected):
