@@ -141,7 +141,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "16",
-        "value": 16
+        "value": 10
     },
     "calendar_year_set": {
         "app_image_name": "default",
@@ -177,7 +177,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "36",
-        "value": 2036
+        "value": 2024
     },
     "chrono_general_enable_set": {
         "app_image_name": "chrono_general_enable_set",
@@ -1617,7 +1617,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "21",
-        "value": 21
+        "value": 15
     },
     "power_set": {
         "app_image_name": "power_set",

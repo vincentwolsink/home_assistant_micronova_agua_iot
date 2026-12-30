@@ -728,7 +728,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "17",
-        "value": 17
+        "value": 11
     },
     "calendar_year_set": {
         "app_image_name": "default",
@@ -764,7 +764,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "38",
-        "value": 2038
+        "value": 2026
     },
     "chrono_general_enable_set": {
         "app_image_name": "chrono_general_enable_set",

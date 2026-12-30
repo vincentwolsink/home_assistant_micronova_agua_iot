@@ -921,7 +921,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "37",
-        "value": 2037
+        "value": 2025
     },
     "canalization_1_enable": {
         "app_image_name": "default",
@@ -5497,7 +5497,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "20",
-        "value": 20
+        "value": 14
     },
     "clock_minute_set": {
         "app_image_name": "clock_minute_set",

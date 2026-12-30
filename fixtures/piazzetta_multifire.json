@@ -973,7 +973,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "25",
-        "value": 25
+        "value": 19
     },
     "calendar_day_set": {
         "app_image_name": "default",
@@ -1009,7 +1009,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "25",
-        "value": 25
+        "value": 19
     },
     "calendar_day_week_get": {
         "app_image_name": "default",
@@ -1117,7 +1117,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "16",
-        "value": 16
+        "value": 10
     },
     "calendar_month_set": {
         "app_image_name": "default",
@@ -1153,7 +1153,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "16",
-        "value": 16
+        "value": 10
     },
     "calendar_year_get": {
         "app_image_name": "default",
@@ -1189,7 +1189,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "35",
-        "value": 2035
+        "value": 2023
     },
     "calendar_year_set": {
         "app_image_name": "default",
@@ -1225,7 +1225,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "35",
-        "value": 2035
+        "value": 2023
     },
     "chrono_p1_day_friday_set": {
         "app_image_name": "default",
@@ -4305,7 +4305,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "18",
-        "value": 18
+        "value": 12
     },
     "clock_hour_set": {
         "app_image_name": "clock_hour_set",
@@ -4341,7 +4341,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "18",
-        "value": 18
+        "value": 12
     },
     "clock_minute_get": {
         "app_image_name": "clock_minute_set",
@@ -4377,7 +4377,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "25",
-        "value": 25
+        "value": 19
     },
     "clock_minute_set": {
         "app_image_name": "clock_minute_set",
@@ -4413,7 +4413,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "25",
-        "value": 25
+        "value": 19
     },
     "coclea_load_get": {
         "app_image_name": "default",

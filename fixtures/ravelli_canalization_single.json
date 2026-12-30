@@ -597,7 +597,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "24",
-        "value": 24
+        "value": 18
     },
     "calendar_day_week_set": {
         "app_image_name": "default",
@@ -669,7 +669,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "17",
-        "value": 17
+        "value": 11
     },
     "calendar_year_set": {
         "app_image_name": "default",
@@ -705,7 +705,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "37",
-        "value": 2037
+        "value": 2025
     },
     "canalization_1_2_vent_enable": {
         "app_image_name": "default",
@@ -5017,7 +5017,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "35",
-        "value": 35
+        "value": 23
     },
     "clock_minute_set": {
         "app_image_name": "default",
@@ -5053,7 +5053,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "22",
-        "value": 22
+        "value": 16
     },
     "hw_power_fw_revision_get": {
         "app_image_name": "default",
