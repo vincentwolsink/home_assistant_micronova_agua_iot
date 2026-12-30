@@ -722,6 +722,7 @@ SENSORS = (
         native_unit_of_measurement=UnitOfTime.HOURS,
         state_class=SensorStateClass.TOTAL_INCREASING,
         device_class=SensorDeviceClass.DURATION,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     AguaIOTSensorEntityDescription(
         key="ore_lavoro_par_get",
@@ -730,6 +731,7 @@ SENSORS = (
         native_unit_of_measurement=UnitOfTime.HOURS,
         state_class=SensorStateClass.TOTAL_INCREASING,
         device_class=SensorDeviceClass.DURATION,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     AguaIOTSensorEntityDescription(
         key="ore_service_get",
@@ -738,6 +740,7 @@ SENSORS = (
         native_unit_of_measurement=UnitOfTime.HOURS,
         state_class=SensorStateClass.TOTAL_INCREASING,
         device_class=SensorDeviceClass.DURATION,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     AguaIOTSensorEntityDescription(
         key="ore_service_soglia_get",
@@ -745,12 +748,14 @@ SENSORS = (
         icon="mdi:wrench-clock",
         native_unit_of_measurement=UnitOfTime.HOURS,
         device_class=SensorDeviceClass.DURATION,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     AguaIOTSensorEntityDescription(
         key="accensioni_get",
         name="Ignitions",
         icon="mdi:fire-circle",
         state_class=SensorStateClass.TOTAL_INCREASING,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     AguaIOTSensorEntityDescription(
         key="temp_h2o_boiler2_get",
