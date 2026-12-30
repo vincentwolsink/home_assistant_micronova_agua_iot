@@ -58,6 +58,7 @@ def test_value_is_stove_time(aguaiot_mock):
 
     assert entity.native_value == datetime(2026, 11, 14, 13, 45, tzinfo=TZ)
     assert entity.entity_category == const.EntityCategory.DIAGNOSTIC
+    assert entity.entity_registry_enabled_default is False
     assert entity.unique_id == f"{entity._device.id_device}_stove_clock"
 
 

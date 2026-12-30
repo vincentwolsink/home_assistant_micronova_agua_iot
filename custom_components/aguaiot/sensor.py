@@ -175,6 +175,8 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:clock-outline"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
+    # The state changes every minute, which adds a lot of history
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator, device):
         super().__init__(coordinator)
