@@ -290,7 +290,7 @@
         "tab_group": "",
         "is_test": false,
         "value_raw": "20",
-        "value": 20
+        "value": 14
     },
     "calendar_day_week_set": {
         "app_image_name": "default",
@@ -401,7 +401,7 @@
         "tab_group": "",
         "is_test": false,
         "value_raw": "38",
-        "value": 2038
+        "value": 2026
     },
     "canalization_1_2_vent_get": {
         "app_image_name": "fan",
@@ -2156,7 +2156,7 @@
         "tab_group": "",
         "is_test": false,
         "value_raw": "32",
-        "value": 32
+        "value": 20
     },
     "clock_minute_set": {
         "app_image_name": "clock_minute_set",
@@ -2193,7 +2193,7 @@
         "tab_group": "",
         "is_test": false,
         "value_raw": "83",
-        "value": 83
+        "value": 53
     },
     "ore_lavoro_par_get": {
         "app_image_name": "default",

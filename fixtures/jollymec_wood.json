@@ -1017,7 +1017,7 @@
     "notify_on_change": false,
     "is_test": false,
     "value_raw": "37",
-    "value": 2037
+    "value": 2025
     },
     "canalization_1_enable": {
     "app_image_name": "default",
@@ -5049,7 +5049,7 @@
     "notify_on_change": false,
     "is_test": false,
     "value_raw": "34",
-    "value": 34
+    "value": 22
     },
     "clock_minute_set": {
     "app_image_name": "clock_minute_set",
@@ -5085,7 +5085,7 @@
     "notify_on_change": false,
     "is_test": false,
     "value_raw": "89",
-    "value": 89
+    "value": 59
     },
     "load_pellet_enable": {
     "app_image_name": "default",

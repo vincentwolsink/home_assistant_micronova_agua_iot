@@ -555,9 +555,13 @@ class Device:
                     continue
                 register_dict[key]["value_raw"] = str(raw_value & register["mask"])
                 try:
+                    formula_value = register_dict[key]["value_raw"]
+                    if register.get("is_hex"):
+                        # The hex digits are the decimal value: 0x20 means 20.
+                        formula_value = str(int(f"{int(formula_value):x}"))
                     formula = (
                         register["formula"]
-                        .replace("#", register_dict[key]["value_raw"])
+                        .replace("#", formula_value)
                         .replace("Mod", "%")
                     )
                     register_dict[key]["value"] = simple_eval(

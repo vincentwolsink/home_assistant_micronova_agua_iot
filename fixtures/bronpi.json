@@ -713,7 +713,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "37",
-        "value": 2037
+        "value": 2025
     },
     "canalization_1_set": {
         "app_image_name": "canalization_1_set",
@@ -2255,7 +2255,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "32",
-        "value": 32
+        "value": 20
     },
     "clock_minute_set": {
         "app_image_name": "clock_minute_set",
@@ -2291,7 +2291,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "41",
-        "value": 41
+        "value": 29
     },
     "fan_mode_enable": {
         "app_image_name": "default",

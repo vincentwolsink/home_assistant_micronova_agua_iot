@@ -656,7 +656,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "32",
-        "value": 32
+        "value": 20
     },
     "calendar_day_week_set": {
         "app_image_name": "default",
@@ -728,7 +728,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "18",
-        "value": 18
+        "value": 12
     },
     "calendar_year_set": {
         "app_image_name": "default",
@@ -764,7 +764,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "35",
-        "value": 2035
+        "value": 2023
     },
     "canalization_1_enable": {
         "app_image_name": "default",
@@ -2806,7 +2806,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "25",
-        "value": 25
+        "value": 19
     },
     "clock_minute_set": {
         "app_image_name": "clock_minute_set",
@@ -2842,7 +2842,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "85",
-        "value": 85
+        "value": 55
     },
     "ore_lavoro_par_get": {
         "app_image_name": "default",

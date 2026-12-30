@@ -88,7 +88,8 @@ class TestGetRegister:
         device = devices_from_fixtures["alfaplam"]
         reg = device.get_register("calendar_year_set")
         assert reg["value_raw"] == "36"
-        assert reg["value"] == 2036
+        # is_hex: 36 is 0x24, so the year is 24.
+        assert reg["value"] == 2024
 
     def test_registers_with_same_offset(self, devices_from_fixtures, fixture_data):
         device = devices_from_fixtures["go_heat"]

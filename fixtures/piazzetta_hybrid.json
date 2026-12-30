@@ -1800,7 +1800,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "36",
-        "value": 2036
+        "value": 2024
     },
     "calendar_year_set": {
         "app_image_name": "default",
@@ -1836,7 +1836,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "36",
-        "value": 2036
+        "value": 2024
     },
     "canalization_2_enable": {
         "app_image_name": "default",
@@ -4870,7 +4870,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "33",
-        "value": 33
+        "value": 21
     },
     "clock_hour_set": {
         "app_image_name": "clock_hour_set",
@@ -4906,7 +4906,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "33",
-        "value": 33
+        "value": 21
     },
     "clock_minute_get": {
         "app_image_name": "clock_minute_set",
@@ -4942,7 +4942,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "19",
-        "value": 19
+        "value": 13
     },
     "clock_minute_set": {
         "app_image_name": "clock_minute_set",
@@ -4978,7 +4978,7 @@
         "notify_on_change": false,
         "is_test": false,
         "value_raw": "19",
-        "value": 19
+        "value": 13
     },
     "coclea_load_get": {
         "app_image_name": "default",
