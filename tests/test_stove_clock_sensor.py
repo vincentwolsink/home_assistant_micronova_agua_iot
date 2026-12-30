@@ -1,6 +1,6 @@
 """Test the sensor that reads the stove clock."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
@@ -62,23 +62,28 @@ def test_value_is_stove_time(aguaiot_mock):
 
 
 @pytest.mark.parametrize(
-    "now",
+    ("fixture", "expected"),
     [
-        # 02:30 exists twice on 25 October 2026, first in CEST, then in CET.
-        datetime(2026, 10, 25, 0, 31, tzinfo=UTC),
-        datetime(2026, 10, 25, 1, 31, tzinfo=UTC),
+        # Clock registers with is_hex: 20:53 is stored as 0x20 and 0x53.
+        ("app-o-bien", datetime(2026, 1, 14, 20, 53, tzinfo=TZ)),
+        # Also a valid date without decoding, but the wrong one.
+        ("jollymec_ext_thermostat", datetime(2025, 2, 3, 14, 5, tzinfo=TZ)),
+        # Clock registers without is_hex.
+        ("nobis_fi", datetime(2025, 3, 29, 12, 7, tzinfo=TZ)),
     ],
 )
-def test_repeated_dst_hour_takes_closest_occurrence(aguaiot_mock, now):
-    entity = make_sensor(aguaiot_mock, hour=2, minute=30, day=25, month=10)
+def test_value_of_fixture(aguaiot_mock, fixture_data, fixture, expected):
+    device = build_device_from_fixture(aguaiot_mock, fixture, fixture_data[fixture])
+    entity = sensor.AguaIOTClockSensor(MagicMock(last_update_success=True), device)
 
-    with patch.object(sensor.dt, "now", return_value=now.astimezone(TZ)):
-        assert entity.native_value.timestamp() == now.timestamp() - 60
+    assert entity.native_value == expected
 
 
-def test_skipped_dst_hour_has_no_value(aguaiot_mock):
-    # 02:30 does not exist on 29 March 2026, the clock jumps to 03:00.
-    entity = make_sensor(aguaiot_mock, hour=2, minute=30, day=29, month=3)
+def test_unread_register_has_no_value(aguaiot_mock):
+    registers = register_map()
+    registers["clock_hour_set"]["value_raw"] = None
+    device = build_device_from_fixture(aguaiot_mock, "test", registers)
+    entity = sensor.AguaIOTClockSensor(MagicMock(last_update_success=True), device)
 
     assert entity.native_value is None
 

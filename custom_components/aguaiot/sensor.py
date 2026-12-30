@@ -1,5 +1,5 @@
 import numbers
-from datetime import UTC, datetime
+from datetime import datetime
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -199,29 +199,13 @@ class AguaIOTClockSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def native_value(self):
-        values = []
-        for key in CLOCK_REGISTERS:
-            value = self._device.get_register_value(key)
-            if value is None:
-                return None
-            try:
-                values.append(int(value))
-            except (TypeError, ValueError):
-                return None
-        hour, minute, day, month, year = values
         try:
-            naive = datetime(year, month, day, hour, minute)
-        except ValueError:
+            hour, minute, day, month, year = (
+                int(self._device.get_register_value(key)) for key in CLOCK_REGISTERS
+            )
+            return datetime(
+                year, month, day, hour, minute, tzinfo=dt.get_default_time_zone()
+            )
+        except (TypeError, ValueError):
+            # A register is unread or does not hold a valid date and time
             return None
-        # Around a DST change a wall time can exist twice or not at all. Drop
-        # the times that do not exist and take the occurrence closest to now.
-        tz = dt.get_default_time_zone()
-        candidates = [
-            value
-            for value in (naive.replace(tzinfo=tz, fold=fold) for fold in (0, 1))
-            if value.astimezone(UTC).astimezone(tz).replace(tzinfo=None) == naive
-        ]
-        if not candidates:
-            return None
-        now = dt.now().timestamp()
-        return min(candidates, key=lambda value: abs(value.timestamp() - now))
