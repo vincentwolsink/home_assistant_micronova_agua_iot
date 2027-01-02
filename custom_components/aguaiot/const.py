@@ -39,6 +39,10 @@ class AguaIOTBinarySensorEntityDescription(BinarySensorEntityDescription):
     force_enabled: bool = False
     hybrid_only: bool = False
     icon_on: str | None = None
+    # Treat the value as on from this value up, instead of any non-zero value.
+    on_min: int | None = None
+    # Only create the entity when the device also has this register.
+    requires: str | None = None
 
 
 @dataclass
@@ -320,6 +324,14 @@ ENDPOINTS = {
 }
 
 BINARY_SENSORS = (
+    AguaIOTBinarySensorEntityDescription(
+        key="ext_therm_get",
+        name="Sanitary",
+        icon="mdi:water-thermometer-outline",
+        icon_on="mdi:water-thermometer",
+        on_min=2,
+        requires="temp_water_san_set",
+    ),
     AguaIOTBinarySensorEntityDescription(
         key="ris_pellet_ris_get",
         name="Pellet Level Low",
@@ -869,6 +881,14 @@ BUTTONS = (
 )
 
 NUMBERS = (
+    AguaIOTNumberEntityDescription(
+        key="temp_water_san_set",
+        name="Sanitary Temperature",
+        icon="mdi:water-thermometer",
+        native_step=1,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=NumberDeviceClass.TEMPERATURE,
+    ),
     AguaIOTNumberEntityDescription(
         key="es_air_start_set",
         name="Energy Saving Start",

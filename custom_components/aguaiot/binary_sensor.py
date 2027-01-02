@@ -18,7 +18,10 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         hybrid = "power_wood_set" in device.registers
 
         descriptions = [
-            sensor for sensor in BINARY_SENSORS if not sensor.hybrid_only or hybrid
+            sensor
+            for sensor in BINARY_SENSORS
+            if (not sensor.hybrid_only or hybrid)
+            and (sensor.requires is None or sensor.requires in device.registers)
         ]
         binders.append(
             (
@@ -76,4 +79,7 @@ class AguaIOTHeatingBinarySensor(CoordinatorEntity, BinarySensorEntity):
         value = self._device.get_register_value(self.entity_description.key)
         if value is None:
             return None
+        on_min = getattr(self.entity_description, "on_min", None)
+        if on_min is not None:
+            return value >= on_min
         return bool(value)
