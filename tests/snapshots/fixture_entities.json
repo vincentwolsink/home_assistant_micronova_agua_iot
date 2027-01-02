@@ -49,6 +49,7 @@
     "climate.evacalor": null,
     "climate.evacalor_water": "Water",
     "number.evacalor_power_set": "Power",
+    "number.evacalor_temp_water_san_set": "Sanitary Temperature",
     "sensor.evacalor_alarms_get": "Alarm",
     "sensor.evacalor_eeprom_writes_per_day": "EEPROM Writes (today)",
     "sensor.evacalor_real_power_get": "Real Power",
@@ -131,6 +132,24 @@
     "sensor.klover_home_water_temp_probe_k_get": "Flame Temperature",
     "sensor.klover_home_water_temp_water_get": "Water Temperature",
     "sensor.klover_home_water_temp_water_puffer_get": "Puffer Temperature"
+  },
+  "laminox_idro": {
+    "binary_sensor.laminox_idro_ext_therm_get": "Sanitary",
+    "button.laminox_idro_sync_clock": "Sync Clock",
+    "climate.laminox_idro": null,
+    "climate.laminox_idro_vent_main_set": "Vent main",
+    "climate.laminox_idro_water": "Water",
+    "number.laminox_idro_power_set": "Power",
+    "number.laminox_idro_temp_water_san_set": "Sanitary Temperature",
+    "sensor.laminox_idro_alarms_get": "Alarm",
+    "sensor.laminox_idro_eeprom_writes_per_day": "EEPROM Writes (today)",
+    "sensor.laminox_idro_press_water_get": "Water Pressure",
+    "sensor.laminox_idro_real_power_get": "Real Power",
+    "sensor.laminox_idro_status_get": "Status",
+    "sensor.laminox_idro_stove_clock": "Stove Clock",
+    "sensor.laminox_idro_temp_air_get": "Air Temperature",
+    "sensor.laminox_idro_temp_gas_flue_get": "Smoke Temperature",
+    "sensor.laminox_idro_temp_water_get": "Water Temperature"
   },
   "loto_multiair": {
     "button.loto_multiair_sync_clock": "Sync Clock",
